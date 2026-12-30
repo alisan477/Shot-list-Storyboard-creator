@@ -1,12 +1,12 @@
 :root {
-  --bg: #1a1a2e;
-  --surface: #16213e;
-  --surface-light: #0f3460;
-  --accent: #e94560;
-  --accent-hover: #ff6b81;
-  --text: #eaeaea;
-  --text-muted: #a0a0b0;
-  --border: #2d2d44;
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --surface-light: #1e1e1e;
+  --accent: #ffd700;
+  --accent-hover: #ffed4a;
+  --text: #f0f0f0;
+  --text-muted: #888888;
+  --border: #2a2a2a;
   --danger: #c0392b;
   --radius: 8px;
 }
@@ -65,10 +65,10 @@ body {
   transition: background 0.15s, border-color 0.15s;
 }
 
-.btn:hover { background: #1a4a7a; }
+.btn:hover { background: #3a3a1a; }
 .btn-primary { background: var(--accent); border-color: var(--accent); }
 .btn-primary:hover { background: var(--accent-hover); }
-.btn-danger { color: #ff8a80; }
+.btn-danger { color: #ffb347; }
 .btn-danger:hover { background: var(--danger); color: #fff; }
 .btn-small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 
@@ -493,8 +493,8 @@ body {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, transparent 33.33%, rgba(233, 69, 96, 0.3) 33.33%, rgba(233, 69, 96, 0.3) 33.66%, transparent 33.66%, transparent 66.66%, rgba(233, 69, 96, 0.3) 66.66%, rgba(233, 69, 96, 0.3) 67%, transparent 67%),
-    linear-gradient(to bottom, transparent 33.33%, rgba(233, 69, 96, 0.3) 33.33%, rgba(233, 69, 96, 0.3) 33.66%, transparent 33.66%, transparent 66.66%, rgba(233, 69, 96, 0.3) 66.66%, rgba(233, 69, 96, 0.3) 67%, transparent 67%);
+    linear-gradient(to right, transparent 33.33%, rgba(255, 215, 0, 0.3) 33.33%, rgba(255, 215, 0, 0.3) 33.66%, transparent 33.66%, transparent 66.66%, rgba(255, 215, 0, 0.3) 66.66%, rgba(255, 215, 0, 0.3) 67%, transparent 67%),
+    linear-gradient(to bottom, transparent 33.33%, rgba(255, 215, 0, 0.3) 33.33%, rgba(255, 215, 0, 0.3) 33.66%, transparent 33.66%, transparent 66.66%, rgba(255, 215, 0, 0.3) 66.66%, rgba(255, 215, 0, 0.3) 67%, transparent 67%);
   pointer-events: none;
 }
 
@@ -671,7 +671,7 @@ body {
 #canvas-3d-wrap {
   flex: 1;
   position: relative;
-  background: #2a2a3e;
+  background: #1a1a1a;
   min-height: 500px;
 }
 

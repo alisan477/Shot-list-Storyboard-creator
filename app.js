@@ -151,10 +151,12 @@ const CANVAS_W = 640;
 const CANVAS_H = 480;
 
 const ASPECTS = {
-  '16:9':  { w: 640, h: 360 },
-  '2.39:1': { w: 640, h: 268 },
-  '4:3':    { w: 640, h: 480 },
-  '1:1':    { w: 480, h: 480 },
+  '16:9':    { w: 640, h: 360 },
+  '2.39:1':  { w: 640, h: 268 },
+  '4:3':     { w: 640, h: 480 },
+  '1:1':     { w: 480, h: 480 },
+  '1.43:1':  { w: 640, h: 448 },  // IMAX 70mm film
+  '1.90:1':  { w: 640, h: 337 },  // IMAX digital
 };
 
 function defaultFrame(aspect) {
@@ -525,7 +527,7 @@ const layersListEl = document.getElementById('layers-list');
 let currentShot = null;
 let currentScene = null;
 let currentTool = 'brush';
-let currentColor = '#1a1a2e';
+let currentColor = '#1a1a1a';
 let currentStamp = null;
 let isDrawing = false;
 let startPoint = null;
@@ -672,8 +674,7 @@ function openSketchEditor(shot, scene) {
   }
 
   aspectSelect.value = shot.aspect || '16:9';
-  const frame = shot.frame || defaultFrame(shot.aspect);
-  updateFrameOverlay(frame);
+  const frame = shot.frame || defaultFrame(shot.aspect || '16:9');
 
   stampsPalette.style.display = 'none';
   textInputOverlay.style.display = 'none';
@@ -682,6 +683,9 @@ function openSketchEditor(shot, scene) {
   renderLayersPanel();
 
   modal.style.display = 'flex';
+
+  // Update frame overlay after modal is visible (needs layout dimensions)
+  requestAnimationFrame(() => updateFrameOverlay(frame));
 }
 
 function closeSketchEditor() {

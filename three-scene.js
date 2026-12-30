@@ -17,7 +17,7 @@ function initThree() {
   const wrap = document.getElementById('canvas-3d-wrap');
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x2a2a3e);
+  scene.background = new THREE.Color(0x1a1a1a);
 
   const w = wrap.clientWidth || 800;
   const h = wrap.clientHeight || 500;
@@ -33,22 +33,25 @@ function initThree() {
   controls.target.set(0, 1, 0);
   controls.update();
 
-  // Lights
-  const ambient = new THREE.AmbientLight(0xffffff, 0.6);
-  scene.add(ambient);
-  const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-  dir.position.set(5, 10, 7);
-  scene.add(dir);
+  // Lights — soft hemisphere + key + fill
+  const hemi = new THREE.HemisphereLight(0xfff4e0, 0x404060, 0.7);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff, 0.5);
+  key.position.set(5, 10, 7);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xaaccff, 0.25);
+  fill.position.set(-5, 3, -3);
+  scene.add(fill);
 
   // Ground
   const groundGeo = new THREE.PlaneGeometry(20, 20);
-  const groundMat = new THREE.MeshLambertMaterial({ color: 0x3a3a5e });
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
   // Grid
-  gridHelper = new THREE.GridHelper(20, 20, 0x555577, 0x444466);
+  gridHelper = new THREE.GridHelper(20, 20, 0xffd700, 0x444444);
   scene.add(gridHelper);
 
   // Handle resize
@@ -79,44 +82,74 @@ function animate() {
 function createMannequin() {
   const group = new THREE.Group();
   const skinMat = new THREE.MeshLambertMaterial({ color: 0xd4a373 });
-  const jointMat = new THREE.MeshLambertMaterial({ color: 0xb08954 });
+  const jointMat = new THREE.MeshLambertMaterial({ color: 0xc09060 });
 
-  // Torso
-  const torsoGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.6, 8);
+  // Torso — tapered capsule
+  const torsoGeo = new THREE.CapsuleGeometry(0.2, 0.45, 8, 16);
   const torso = new THREE.Mesh(torsoGeo, skinMat);
   torso.position.y = 1.1;
   group.add(torso);
 
-  // Head
-  const headGeo = new THREE.SphereGeometry(0.15, 16, 16);
+  // Head — sphere with slight scale for a more human shape
+  const headGeo = new THREE.SphereGeometry(0.14, 24, 24);
   const head = new THREE.Mesh(headGeo, skinMat);
-  head.position.y = 1.55;
+  head.position.y = 1.58;
+  head.scale.set(0.9, 1.1, 0.95);
   group.add(head);
 
+  // Neck
+  const neckGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8);
+  const neck = new THREE.Mesh(neckGeo, skinMat);
+  neck.position.y = 1.43;
+  group.add(neck);
+
   // Pelvis
-  const pelvisGeo = new THREE.SphereGeometry(0.16, 8, 8);
+  const pelvisGeo = new THREE.SphereGeometry(0.17, 16, 16);
   const pelvis = new THREE.Mesh(pelvisGeo, jointMat);
-  pelvis.position.y = 0.8;
+  pelvis.position.y = 0.82;
+  pelvis.scale.set(1.1, 0.7, 0.9);
   group.add(pelvis);
 
-  // Arms (upper + lower, grouped for posing)
+  // Joint sphere helper
+  function jointSphere(radius) {
+    const geo = new THREE.SphereGeometry(radius, 12, 12);
+    return new THREE.Mesh(geo, jointMat);
+  }
+
+  // Arms (upper + lower with elbow joint, grouped for posing)
   function makeArm(side) {
     const armGroup = new THREE.Group();
-    armGroup.position.set(side * 0.25, 1.35, 0);
+    armGroup.position.set(side * 0.28, 1.32, 0);
 
-    const upperGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.35, 6);
+    // Shoulder joint
+    const shoulder = jointSphere(0.08);
+    armGroup.add(shoulder);
+
+    const upperGeo = new THREE.CapsuleGeometry(0.055, 0.28, 4, 8);
     const upper = new THREE.Mesh(upperGeo, skinMat);
-    upper.position.y = -0.175;
+    upper.position.y = -0.19;
     armGroup.add(upper);
 
     const lowerGroup = new THREE.Group();
-    lowerGroup.position.y = -0.35;
-    const lowerGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6);
-    const lower = new THREE.Mesh(lowerGeo, skinMat);
-    lower.position.y = -0.175;
-    lowerGroup.add(lower);
-    armGroup.add(lowerGroup);
+    lowerGroup.position.y = -0.38;
 
+    // Elbow joint
+    const elbow = jointSphere(0.06);
+    lowerGroup.add(elbow);
+
+    const lowerGeo = new THREE.CapsuleGeometry(0.045, 0.28, 4, 8);
+    const lower = new THREE.Mesh(lowerGeo, skinMat);
+    lower.position.y = -0.19;
+    lowerGroup.add(lower);
+
+    // Hand
+    const handGeo = new THREE.SphereGeometry(0.06, 8, 8);
+    const hand = new THREE.Mesh(handGeo, skinMat);
+    hand.position.y = -0.38;
+    hand.scale.set(0.8, 1.2, 0.6);
+    lowerGroup.add(hand);
+
+    armGroup.add(lowerGroup);
     armGroup.userData.lower = lowerGroup;
     return armGroup;
   }
@@ -129,21 +162,36 @@ function createMannequin() {
   // Legs
   function makeLeg(side) {
     const legGroup = new THREE.Group();
-    legGroup.position.set(side * 0.12, 0.8, 0);
+    legGroup.position.set(side * 0.13, 0.82, 0);
 
-    const upperGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.4, 6);
+    // Hip joint
+    const hip = jointSphere(0.09);
+    legGroup.add(hip);
+
+    const upperGeo = new THREE.CapsuleGeometry(0.075, 0.32, 4, 8);
     const upper = new THREE.Mesh(upperGeo, skinMat);
-    upper.position.y = -0.2;
+    upper.position.y = -0.22;
     legGroup.add(upper);
 
     const lowerGroup = new THREE.Group();
-    lowerGroup.position.y = -0.4;
-    const lowerGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.4, 6);
-    const lower = new THREE.Mesh(lowerGeo, skinMat);
-    lower.position.y = -0.2;
-    lowerGroup.add(lower);
-    legGroup.add(lowerGroup);
+    lowerGroup.position.y = -0.44;
 
+    // Knee joint
+    const knee = jointSphere(0.07);
+    lowerGroup.add(knee);
+
+    const lowerGeo = new THREE.CapsuleGeometry(0.06, 0.32, 4, 8);
+    const lower = new THREE.Mesh(lowerGeo, skinMat);
+    lower.position.y = -0.22;
+    lowerGroup.add(lower);
+
+    // Foot
+    const footGeo = new THREE.BoxGeometry(0.1, 0.06, 0.22);
+    const foot = new THREE.Mesh(footGeo, jointMat);
+    foot.position.set(0, -0.42, 0.06);
+    lowerGroup.add(foot);
+
+    legGroup.add(lowerGroup);
     legGroup.userData.lower = lowerGroup;
     return legGroup;
   }
