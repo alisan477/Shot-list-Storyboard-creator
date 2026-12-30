@@ -1369,6 +1369,70 @@ document.addEventListener('mousemove', e => {
 
 document.addEventListener('mouseup', () => { frameDrag = null; });
 
+// ---------- 3D Blocking ----------
+
+const modal3d = document.getElementById('modal-3d');
+
+document.getElementById('btn-3d').addEventListener('click', () => {
+  if (!currentShot) return;
+  modal3d.style.display = 'flex';
+  // Init Three.js and add a default figure if none
+  if (window.Three3D) {
+    window.Three3D.init();
+    if (window.Three3D.figureCount() === 0) {
+      window.Three3D.addFigure();
+      window.Three3D.applyCamera('medium');
+    }
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+  }
+});
+
+document.getElementById('modal-3d-close').addEventListener('click', () => {
+  modal3d.style.display = 'none';
+});
+
+document.querySelectorAll('.cam-preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (window.Three3D) window.Three3D.applyCamera(btn.dataset.cam);
+  });
+});
+
+document.querySelectorAll('.pose-preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (window.Three3D) window.Three3D.applyPose(btn.dataset.pose3d);
+  });
+});
+
+document.getElementById('btn-add-figure3d').addEventListener('click', () => {
+  if (window.Three3D) window.Three3D.addFigure();
+});
+
+document.getElementById('toggle-grid').addEventListener('change', e => {
+  if (window.Three3D) window.Three3D.toggleGrid(e.target.checked);
+});
+
+document.getElementById('btn-capture-3d').addEventListener('click', () => {
+  if (!window.Three3D || !currentShot) return;
+  const dataUrl = window.Three3D.capture();
+  if (!dataUrl) return;
+
+  const active = getActiveLayer();
+  if (!active) return;
+  saveUndoSnapshot();
+  const drawCtx = getLayerCanvas(active.id).getContext('2d');
+  const img = new Image();
+  img.onload = () => {
+    // Draw the 3D capture scaled to fit the canvas
+    const scale = Math.min(CANVAS_W / img.width, CANVAS_H / img.height);
+    const w = img.width * scale;
+    const h = img.height * scale;
+    drawCtx.drawImage(img, (CANVAS_W - w) / 2, (CANVAS_H - h) / 2, w, h);
+    compositeLayers();
+    modal3d.style.display = 'none';
+  };
+  img.src = dataUrl;
+});
+
 // ---------- Share ----------
 
 document.getElementById('btn-share').addEventListener('click', () => {

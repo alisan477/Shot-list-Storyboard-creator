@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Shot List / Storyboard Creator</title>
   <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body>
   <header class="app-header">
@@ -121,6 +129,7 @@
           <button class="tool-btn" data-tool="ellipse" title="Ellipse">◯</button>
           <button class="tool-btn" data-tool="text" title="Text">T</button>
           <button class="tool-btn" id="stamps-btn" title="Stamps">⚲</button>
+          <button class="tool-btn" id="btn-3d" title="3D Blocking">3D</button>
         </div>
         <div class="tool-group">
           <span class="tool-label">Color</span>
@@ -267,6 +276,56 @@
     </div>
   </div>
 
+  <!-- 3D Blocking modal -->
+  <div id="modal-3d" class="modal" style="display:none">
+    <div class="modal-content modal-3d-content">
+      <div class="modal-header">
+        <h2>3D Blocking</h2>
+        <button id="modal-3d-close" class="btn btn-small">✕</button>
+      </div>
+      <div class="modal-3d-body">
+        <div id="canvas-3d-wrap">
+          <canvas id="canvas-3d"></canvas>
+        </div>
+        <div class="modal-3d-sidebar">
+          <div class="sidebar-section">
+            <span class="sidebar-label">Camera</span>
+            <div class="btn-row">
+              <button class="btn btn-tiny cam-preset" data-cam="wide">Wide</button>
+              <button class="btn btn-tiny cam-preset" data-cam="medium">Medium</button>
+              <button class="btn btn-tiny cam-preset" data-cam="closeup">Close-up</button>
+              <button class="btn btn-tiny cam-preset" data-cam="top">Top-down</button>
+              <button class="btn btn-tiny cam-preset" data-cam="low">Low angle</button>
+            </div>
+          </div>
+          <div class="sidebar-section">
+            <span class="sidebar-label">Pose</span>
+            <div class="btn-row">
+              <button class="btn btn-tiny pose-preset" data-pose3d="standing">Stand</button>
+              <button class="btn btn-tiny pose-preset" data-pose3d="walking">Walk</button>
+              <button class="btn btn-tiny pose-preset" data-pose3d="sitting">Sit</button>
+              <button class="btn btn-tiny pose-preset" data-pose3d="aiming">Aim</button>
+            </div>
+          </div>
+          <div class="sidebar-section">
+            <span class="sidebar-label">Figure</span>
+            <div class="btn-row">
+              <button id="btn-add-figure3d" class="btn btn-tiny">+ Add Figure</button>
+            </div>
+            <label class="sidebar-check">
+              <input type="checkbox" id="toggle-grid" checked> Show grid
+            </label>
+          </div>
+          <div class="sidebar-section sidebar-actions">
+            <button id="btn-capture-3d" class="btn btn-primary">Capture to Layer</button>
+            <span class="hint">Renders the current camera view onto the active layer</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
+  <script type="module" src="three-scene.js"></script>
 </body>
 </html>
