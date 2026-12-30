@@ -19,6 +19,7 @@ https://alisan477.github.io/Shot-list-Storyboard-creator/
   - **Text tool**: click canvas to place text labels
   - **Stamps**: 8 preset stamps (person, camera, light, furniture…) — click a stamp, then click canvas to place
   - **Posable figures**: 6 pose presets (standing, walking, sitting, aiming, running, crouching). Click a preset, then click canvas to place. Click a placed figure to edit joint angles with sliders, flip, or delete.
+  - **3D Blocking**: click the "3D" button to open a 3D viewport with posable mannequins. Orbit the camera, pick camera presets (wide, medium, close-up, top-down, low angle), pose figures, then capture the view onto the active layer.
   - Color palette (4 colors) and brush size slider (1–20px)
   - Undo (up to 20 steps) and clear canvas
   - Aspect ratio selector: 16:9, 2.39:1, 4:3, 1:1
@@ -32,4 +33,4 @@ https://alisan477.github.io/Shot-list-Storyboard-creator/
 
 ## Run locally
 
-Open `index.html` in any browser, or serve the folder with any static file server.
+Open `index.html` in any browser, or serve the folder with any static file server. The 3D blocking feature loads Three.js from a CDN and requires an internet connection.
