@@ -683,9 +683,7 @@ function openSketchEditor(shot, scene) {
   renderLayersPanel();
 
   modal.style.display = 'flex';
-
-  // Update frame overlay after modal is visible (needs layout dimensions)
-  requestAnimationFrame(() => updateFrameOverlay(frame));
+  updateFrameOverlay(frame);
 }
 
 function closeSketchEditor() {
@@ -697,13 +695,12 @@ function closeSketchEditor() {
 }
 
 function updateFrameOverlay(frame) {
-  const wrap = canvas.parentElement;
-  const scaleX = wrap.clientWidth / CANVAS_W;
-  const scaleY = wrap.clientHeight / CANVAS_H;
-  frameOverlay.style.left = (frame.x * scaleX) + 'px';
-  frameOverlay.style.top = (frame.y * scaleY) + 'px';
-  frameOverlay.style.width = (frame.w * scaleX) + 'px';
-  frameOverlay.style.height = (frame.h * scaleY) + 'px';
+  // Use percentage-based positioning so the overlay scales with the canvas
+  // regardless of actual pixel dimensions or layout timing
+  frameOverlay.style.left = (frame.x / CANVAS_W * 100) + '%';
+  frameOverlay.style.top = (frame.y / CANVAS_H * 100) + '%';
+  frameOverlay.style.width = (frame.w / CANVAS_W * 100) + '%';
+  frameOverlay.style.height = (frame.h / CANVAS_H * 100) + '%';
 }
 
 function getCanvasPoint(e) {
@@ -1087,12 +1084,9 @@ function setupDrawing() {
 
     if (currentTool === 'text') {
       textPosition = p;
-      const wrap = canvas.parentElement;
-      const scaleX = wrap.clientWidth / CANVAS_W;
-      const scaleY = wrap.clientHeight / CANVAS_H;
       textInputOverlay.style.display = 'block';
-      textInputOverlay.style.left = (p.x * scaleX) + 'px';
-      textInputOverlay.style.top = (p.y * scaleY) + 'px';
+      textInputOverlay.style.left = (p.x / CANVAS_W * 100) + '%';
+      textInputOverlay.style.top = (p.y / CANVAS_H * 100) + '%';
       textInput.value = '';
       textInput.focus();
       return;
@@ -1317,13 +1311,12 @@ document.getElementById('sketch-save').addEventListener('click', () => {
 
   currentShot.aspect = aspectSelect.value;
 
-  const scaleX = CANVAS_W / canvas.parentElement.clientWidth;
-  const scaleY = CANVAS_H / canvas.parentElement.clientHeight;
+  // Read frame position from percentage-based styles
   currentShot.frame = {
-    x: Math.round(frameOverlay.offsetLeft * scaleX),
-    y: Math.round(frameOverlay.offsetTop * scaleY),
-    w: Math.round(frameOverlay.offsetWidth * scaleX),
-    h: Math.round(frameOverlay.offsetHeight * scaleY),
+    x: Math.round(parseFloat(frameOverlay.style.left) / 100 * CANVAS_W),
+    y: Math.round(parseFloat(frameOverlay.style.top) / 100 * CANVAS_H),
+    w: Math.round(parseFloat(frameOverlay.style.width) / 100 * CANVAS_W),
+    h: Math.round(parseFloat(frameOverlay.style.height) / 100 * CANVAS_H),
   };
 
   saveScenes();
@@ -1331,8 +1324,17 @@ document.getElementById('sketch-save').addEventListener('click', () => {
   closeSketchEditor();
 });
 
-// Frame overlay dragging
+// Frame overlay dragging — works in canvas coordinates, displays as percentages
 let frameDrag = null;
+
+function getFrameFromOverlay() {
+  return {
+    x: parseFloat(frameOverlay.style.left) / 100 * CANVAS_W,
+    y: parseFloat(frameOverlay.style.top) / 100 * CANVAS_H,
+    w: parseFloat(frameOverlay.style.width) / 100 * CANVAS_W,
+    h: parseFloat(frameOverlay.style.height) / 100 * CANVAS_H,
+  };
+}
 
 frameOverlay.addEventListener('mousedown', e => {
   e.stopPropagation();
@@ -1342,33 +1344,30 @@ frameOverlay.addEventListener('mousedown', e => {
     handleClass: handle ? e.target.className : null,
     startX: e.clientX,
     startY: e.clientY,
-    origLeft: frameOverlay.offsetLeft,
-    origTop: frameOverlay.offsetTop,
-    origW: frameOverlay.offsetWidth,
-    origH: frameOverlay.offsetHeight,
+    origFrame: getFrameFromOverlay(),
   };
 });
 
 document.addEventListener('mousemove', e => {
   if (!frameDrag) return;
-  const dx = e.clientX - frameDrag.startX;
-  const dy = e.clientY - frameDrag.startY;
+
+  const rect = canvas.getBoundingClientRect();
+  const dx = (e.clientX - frameDrag.startX) * (CANVAS_W / rect.width);
+  const dy = (e.clientY - frameDrag.startY) * (CANVAS_H / rect.height);
+  const f = { ...frameDrag.origFrame };
 
   if (frameDrag.mode === 'move') {
-    frameOverlay.style.left = (frameDrag.origLeft + dx) + 'px';
-    frameOverlay.style.top = (frameDrag.origTop + dy) + 'px';
+    f.x += dx;
+    f.y += dy;
   } else {
-    let { origLeft: l, origTop: t, origW: w, origH: h } = frameDrag;
     const hc = frameDrag.handleClass;
-    if (hc.includes('tr') || hc.includes('br')) w = Math.max(40, w + dx);
-    if (hc.includes('bl') || hc.includes('br')) h = Math.max(40, h + dy);
-    if (hc.includes('tl') || hc.includes('bl')) { l = l + dx; w = Math.max(40, w - dx); }
-    if (hc.includes('tl') || hc.includes('tr')) { t = t + dy; h = Math.max(40, h - dy); }
-    frameOverlay.style.left = l + 'px';
-    frameOverlay.style.top = t + 'px';
-    frameOverlay.style.width = w + 'px';
-    frameOverlay.style.height = h + 'px';
+    if (hc.includes('tr') || hc.includes('br')) f.w = Math.max(40, f.w + dx);
+    if (hc.includes('bl') || hc.includes('br')) f.h = Math.max(40, f.h + dy);
+    if (hc.includes('tl') || hc.includes('bl')) { f.x += dx; f.w = Math.max(40, f.w - dx); }
+    if (hc.includes('tl') || hc.includes('tr')) { f.y += dy; f.h = Math.max(40, f.h - dy); }
   }
+
+  updateFrameOverlay(f);
 });
 
 document.addEventListener('mouseup', () => { frameDrag = null; });
