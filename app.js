@@ -672,12 +672,12 @@ function drawStamp(name, x, y, color, targetCtx) {
 // ---------- Posable figures ----------
 
 const FIGURE_POSES = {
-  standing:  { torso: 0,  shoulderL: 15, elbowL: 5,   shoulderR: 15, elbowR: -5,  hipL: 3,   kneeL: 0,   hipR: -3,  kneeR: 0 },
-  walking:   { torso: 5,  shoulderL: 35, elbowL: 25,  shoulderR: 20, elbowR: -15, hipL: 25,  kneeL: -10, hipR: -20, kneeR: 15 },
-  sitting:   { torso: 0,  shoulderL: 20, elbowL: 45,  shoulderR: 20, elbowR: -45, hipL: 85,  kneeL: -85, hipR: 85,  kneeR: -85 },
-  aiming:    { torso: 0,  shoulderL: -75, elbowL: 0,  shoulderR: 75, elbowR: 0,   hipL: 5,   kneeL: 0,   hipR: -5,  kneeR: 0 },
-  running:   { torso: 15, shoulderL: 50, elbowL: 70,  shoulderR: 30, elbowR: -50, hipL: 45,  kneeL: -30, hipR: -35, kneeR: 40 },
-  crouching: { torso: 25, shoulderL: 35, elbowL: 40,  shoulderR: 35, elbowR: -40, hipL: 70,  kneeL: -110, hipR: 70, kneeR: -110 },
+  standing:  { torso: 0,  shoulderL: 15, elbowL: 5,   shoulderR: 15, elbowR: -5,  hipL: -3,  kneeL: 0,   hipR: 3,   kneeR: 0 },
+  walking:   { torso: 5,  shoulderL: 30, elbowL: 20,  shoulderR: 30, elbowR: -20, hipL: 25,  kneeL: -10, hipR: -20, kneeR: 15 },
+  sitting:   { torso: 0,  shoulderL: 20, elbowL: -60, shoulderR: 20, elbowR: 60,  hipL: 90,  kneeL: 90,  hipR: 90,  kneeR: 90 },
+  aiming:    { torso: 0,  shoulderL: -90, elbowL: 0,  shoulderR: 90, elbowR: 0,   hipL: -5,  kneeL: 0,   hipR: 5,   kneeR: 0 },
+  running:   { torso: 15, shoulderL: 50, elbowL: 70,  shoulderR: 40, elbowR: -60, hipL: 45,  kneeL: -40, hipR: -35, kneeR: 50 },
+  crouching: { torso: 25, shoulderL: 35, elbowL: 40,  shoulderR: 35, elbowR: -40, hipL: 70,  kneeL: 100, hipR: 70, kneeR: 100 },
 };
 
 function computeFigurePoints(fig) {
@@ -701,8 +701,8 @@ function computeFigurePoints(fig) {
 
   const perpRad = torsoRad + Math.PI / 2;
   const sd = 9 * s;
-  pts.shoulderL = { x: pts.neck.x + Math.cos(perpRad) * sd, y: pts.neck.y + Math.sin(perpRad) * sd };
-  pts.shoulderR = { x: pts.neck.x - Math.cos(perpRad) * sd, y: pts.neck.y - Math.sin(perpRad) * sd };
+  pts.shoulderL = { x: pts.neck.x - Math.cos(perpRad) * sd, y: pts.neck.y - Math.sin(perpRad) * sd };
+  pts.shoulderR = { x: pts.neck.x + Math.cos(perpRad) * sd, y: pts.neck.y + Math.sin(perpRad) * sd };
 
   const ua = 16 * s, la = 16 * s;
   const downRad = torsoRad + Math.PI;
