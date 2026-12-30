@@ -1414,6 +1414,14 @@ document.getElementById('toggle-grid').addEventListener('change', e => {
   if (window.Three3D) window.Three3D.toggleGrid(e.target.checked);
 });
 
+document.getElementById('toggle-room').addEventListener('change', e => {
+  if (window.Three3D) window.Three3D.toggleRoom(e.target.checked);
+});
+
+document.getElementById('toggle-props').addEventListener('change', e => {
+  if (window.Three3D) window.Three3D.toggleProps(e.target.checked);
+});
+
 document.getElementById('btn-capture-3d').addEventListener('click', () => {
   if (!window.Three3D || !currentShot) return;
   const dataUrl = window.Three3D.capture();

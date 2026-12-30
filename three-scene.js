@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 let scene, camera, renderer, controls;
 let gridHelper;
+let roomGroup, propsGroup;
 let figures = [];
 let figureCounter = 0;
 let initialized = false;
@@ -28,31 +29,99 @@ function initThree() {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(w, h);
   renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 1, 0);
   controls.update();
 
-  // Lights — soft hemisphere + key + fill
-  const hemi = new THREE.HemisphereLight(0xfff4e0, 0x404060, 0.7);
+  // Lights — soft hemisphere + shadow-casting key + fill
+  const hemi = new THREE.HemisphereLight(0xfff4e0, 0x404060, 0.6);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffffff, 0.5);
+  const key = new THREE.DirectionalLight(0xffffff, 0.6);
   key.position.set(5, 10, 7);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -10;
+  key.shadow.camera.right = 10;
+  key.shadow.camera.top = 10;
+  key.shadow.camera.bottom = -10;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xaaccff, 0.25);
+  const fill = new THREE.DirectionalLight(0xaaccff, 0.2);
   fill.position.set(-5, 3, -3);
   scene.add(fill);
 
-  // Ground
+  // Ground — receives shadows
   const groundGeo = new THREE.PlaneGeometry(20, 20);
   const groundMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   // Grid
   gridHelper = new THREE.GridHelper(20, 20, 0xffd700, 0x444444);
   scene.add(gridHelper);
+
+  // Room environment (walls)
+  roomGroup = new THREE.Group();
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0x333344, side: THREE.DoubleSide });
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 6), wallMat);
+  backWall.position.set(0, 3, -5);
+  backWall.receiveShadow = true;
+  roomGroup.add(backWall);
+  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), wallMat);
+  leftWall.rotation.y = Math.PI / 2;
+  leftWall.position.set(-5, 3, 0);
+  leftWall.receiveShadow = true;
+  roomGroup.add(leftWall);
+  scene.add(roomGroup);
+
+  // Props — simple table and chair
+  propsGroup = new THREE.Group();
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x8b6914 });
+
+  // Table
+  const table = new THREE.Group();
+  const topGeo = new THREE.BoxGeometry(1.2, 0.08, 0.8);
+  const top = new THREE.Mesh(topGeo, woodMat);
+  top.position.y = 0.75;
+  top.castShadow = true;
+  table.add(top);
+  const legGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.75, 6);
+  [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]].forEach(([x, z]) => {
+    const leg = new THREE.Mesh(legGeo, woodMat);
+    leg.position.set(x, 0.375, z);
+    leg.castShadow = true;
+    table.add(leg);
+  });
+  table.position.set(-1.5, 0, -1);
+  propsGroup.add(table);
+
+  // Chair
+  const chair = new THREE.Group();
+  const seatGeo = new THREE.BoxGeometry(0.5, 0.06, 0.5);
+  const seat = new THREE.Mesh(seatGeo, woodMat);
+  seat.position.y = 0.45;
+  seat.castShadow = true;
+  chair.add(seat);
+  const backGeo = new THREE.BoxGeometry(0.5, 0.5, 0.06);
+  const back = new THREE.Mesh(backGeo, woodMat);
+  back.position.set(0, 0.7, -0.22);
+  back.castShadow = true;
+  chair.add(back);
+  const chairLegGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.45, 6);
+  [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([x, z]) => {
+    const leg = new THREE.Mesh(chairLegGeo, woodMat);
+    leg.position.set(x, 0.225, z);
+    leg.castShadow = true;
+    chair.add(leg);
+  });
+  chair.position.set(-0.5, 0, -1);
+  propsGroup.add(chair);
+
+  scene.add(propsGroup);
 
   // Handle resize
   window.addEventListener('resize', onResize);
@@ -202,6 +271,12 @@ function createMannequin() {
   group.add(legR);
 
   group.userData = { armL, armR, legL, legR, head, torso };
+  group.traverse(obj => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
   return group;
 }
 
@@ -278,6 +353,14 @@ function toggleGrid(show) {
   if (gridHelper) gridHelper.visible = show;
 }
 
+function toggleRoom(show) {
+  if (roomGroup) roomGroup.visible = show;
+}
+
+function toggleProps(show) {
+  if (propsGroup) propsGroup.visible = show;
+}
+
 // ---------- Global API ----------
 
 window.Three3D = {
@@ -287,6 +370,8 @@ window.Three3D = {
   applyCamera,
   capture: capture3D,
   toggleGrid,
+  toggleRoom,
+  toggleProps,
   figureCount: () => figures.length,
   clear: () => {
     figures.forEach(f => scene.remove(f));
