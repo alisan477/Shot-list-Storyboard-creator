@@ -19,11 +19,12 @@ function loadScenes() {
     try {
       const json = decodeURIComponent(escape(atob(hash.slice(6))));
       const data = JSON.parse(json);
-      if (Array.isArray(data)) return data;
+      if (Array.isArray(data)) return data.map(migrateScene);
     } catch { /* fall through */ }
   }
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    return data.map(migrateScene);
   } catch {
     return [];
   }
@@ -37,7 +38,36 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+// Migrate old single-sketch shots to layered format
+function migrateShot(shot) {
+  if (shot.layers) return shot;
+  const layer = {
+    id: uid(),
+    name: 'Layer 1',
+    data: shot.sketch || null,
+    visible: true,
+    opacity: 1,
+  };
+  return {
+    ...shot,
+    layers: [layer],
+    activeLayerId: layer.id,
+    sketch: undefined,
+  };
+}
+
+function migrateScene(scene) {
+  return { ...scene, shots: (scene.shots || []).map(migrateShot) };
+}
+
 function createShot(data = {}) {
+  const layer = {
+    id: uid(),
+    name: 'Layer 1',
+    data: null,
+    visible: true,
+    opacity: 1,
+  };
   return {
     id: uid(),
     number: data.number || '',
@@ -46,7 +76,8 @@ function createShot(data = {}) {
     movement: data.movement || '',
     lens: data.lens || '',
     duration: data.duration || 0,
-    sketch: data.sketch || null,
+    layers: [layer],
+    activeLayerId: layer.id,
     frame: data.frame || null,
     aspect: data.aspect || '16:9',
   };
@@ -189,18 +220,19 @@ function renderThumbnail(canvas, shot) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (!shot.sketch) return;
 
-  const img = new Image();
-  img.onload = () => {
-    const frame = shot.frame || defaultFrame(shot.aspect);
-    ctx.drawImage(
-      img,
-      frame.x, frame.y, frame.w, frame.h,
-      0, 0, canvas.width, canvas.height
-    );
-  };
-  img.src = shot.sketch;
+  // Composite all visible layers
+  const frame = shot.frame || defaultFrame(shot.aspect);
+  (shot.layers || []).forEach(layer => {
+    if (!layer.visible || !layer.data) return;
+    const img = new Image();
+    img.onload = () => {
+      ctx.globalAlpha = layer.opacity;
+      ctx.drawImage(img, frame.x, frame.y, frame.w, frame.h, 0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+    };
+    img.src = layer.data;
+  });
 }
 
 function bindSceneEvents(cardEl, scene) {
@@ -326,7 +358,7 @@ function initShotDrag(rowEl, shot, scene) {
   });
 }
 
-// ---------- Sketch editor ----------
+// ---------- Sketch editor with layers ----------
 
 const modal = document.getElementById('sketch-modal');
 const canvas = document.getElementById('sketch-canvas');
@@ -339,6 +371,7 @@ const sketchTitle = document.getElementById('sketch-title');
 const stampsPalette = document.getElementById('stamps-palette');
 const textInputOverlay = document.getElementById('text-input-overlay');
 const textInput = document.getElementById('text-input');
+const layersListEl = document.getElementById('layers-list');
 
 let currentShot = null;
 let currentScene = null;
@@ -350,6 +383,127 @@ let startPoint = null;
 const undoStack = [];
 let textPosition = null;
 
+// Offscreen canvas per layer, keyed by layer id
+const layerCanvases = new Map();
+
+function getLayerCanvas(layerId) {
+  if (!layerCanvases.has(layerId)) {
+    const c = document.createElement('canvas');
+    c.width = CANVAS_W;
+    c.height = CANVAS_H;
+    layerCanvases.set(layerId, c);
+  }
+  return layerCanvases.get(layerId);
+}
+
+function getActiveLayer() {
+  if (!currentShot) return null;
+  return currentShot.layers.find(l => l.id === currentShot.activeLayerId) || currentShot.layers[0];
+}
+
+function compositeLayers() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (!currentShot) return;
+
+  currentShot.layers.forEach(layer => {
+    if (!layer.visible) return;
+    const layerCanvas = getLayerCanvas(layer.id);
+    ctx.globalAlpha = layer.opacity;
+    ctx.drawImage(layerCanvas, 0, 0);
+    ctx.globalAlpha = 1;
+  });
+}
+
+function loadLayerData() {
+  layerCanvases.clear();
+  if (!currentShot) return;
+
+  currentShot.layers.forEach(layer => {
+    const c = getLayerCanvas(layer.id);
+    const lctx = c.getContext('2d');
+    lctx.clearRect(0, 0, c.width, c.height);
+    if (layer.data) {
+      const img = new Image();
+      img.onload = () => {
+        lctx.drawImage(img, 0, 0);
+        compositeLayers();
+      };
+      img.src = layer.data;
+    }
+  });
+  compositeLayers();
+}
+
+function renderLayersPanel() {
+  layersListEl.innerHTML = '';
+  if (!currentShot) return;
+
+  // Render top layer first (visual order)
+  [...currentShot.layers].reverse().forEach(layer => {
+    const row = document.createElement('div');
+    row.className = 'layer-row' + (layer.id === currentShot.activeLayerId ? ' active' : '');
+    row.dataset.id = layer.id;
+
+    const vis = document.createElement('input');
+    vis.type = 'checkbox';
+    vis.className = 'layer-visible';
+    vis.checked = layer.visible;
+    vis.title = 'Toggle visibility';
+    vis.addEventListener('change', () => {
+      layer.visible = vis.checked;
+      compositeLayers();
+    });
+
+    const name = document.createElement('span');
+    name.className = 'layer-name';
+    name.textContent = layer.name;
+
+    const opacity = document.createElement('input');
+    opacity.type = 'range';
+    opacity.className = 'layer-opacity';
+    opacity.min = '0';
+    opacity.max = '100';
+    opacity.value = Math.round(layer.opacity * 100);
+    opacity.title = 'Opacity';
+    opacity.addEventListener('input', () => {
+      layer.opacity = Number(opacity.value) / 100;
+      compositeLayers();
+    });
+
+    const del = document.createElement('button');
+    del.className = 'layer-delete';
+    del.textContent = '✕';
+    del.title = 'Delete layer';
+    del.addEventListener('click', e => {
+      e.stopPropagation();
+      if (currentShot.layers.length <= 1) {
+        alert('Cannot delete the last layer.');
+        return;
+      }
+      currentShot.layers = currentShot.layers.filter(l => l.id !== layer.id);
+      layerCanvases.delete(layer.id);
+      if (currentShot.activeLayerId === layer.id) {
+        currentShot.activeLayerId = currentShot.layers[0].id;
+      }
+      renderLayersPanel();
+      compositeLayers();
+    });
+
+    row.appendChild(vis);
+    row.appendChild(name);
+    row.appendChild(opacity);
+    row.appendChild(del);
+
+    row.addEventListener('click', () => {
+      currentShot.activeLayerId = layer.id;
+      renderLayersPanel();
+    });
+
+    layersListEl.appendChild(row);
+  });
+}
+
 function openSketchEditor(shot, scene) {
   currentShot = shot;
   currentScene = scene;
@@ -359,12 +513,8 @@ function openSketchEditor(shot, scene) {
   const label = shot.number ? `Shot ${shot.number}` : 'Untitled shot';
   sketchTitle.textContent = `Sketch Editor — ${label}`;
 
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (shot.sketch) {
-    const img = new Image();
-    img.onload = () => ctx.drawImage(img, 0, 0);
-    img.src = shot.sketch;
+  if (!shot.activeLayerId && shot.layers.length) {
+    shot.activeLayerId = shot.layers[0].id;
   }
 
   aspectSelect.value = shot.aspect || '16:9';
@@ -374,6 +524,9 @@ function openSketchEditor(shot, scene) {
   stampsPalette.style.display = 'none';
   textInputOverlay.style.display = 'none';
 
+  loadLayerData();
+  renderLayersPanel();
+
   modal.style.display = 'flex';
 }
 
@@ -382,6 +535,7 @@ function closeSketchEditor() {
   currentShot = null;
   currentScene = null;
   currentStamp = null;
+  layerCanvases.clear();
 }
 
 function updateFrameOverlay(frame) {
@@ -405,97 +559,105 @@ function getCanvasPoint(e) {
 }
 
 function saveUndoSnapshot() {
-  undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  const active = getActiveLayer();
+  if (!active) return;
+  const lc = getLayerCanvas(active.id);
+  undoStack.push(lc.getContext('2d').getImageData(0, 0, lc.width, lc.height));
   if (undoStack.length > 20) undoStack.shift();
 }
 
 function undo() {
   const prev = undoStack.pop();
-  if (prev) ctx.putImageData(prev, 0, 0);
+  if (!prev) return;
+  const active = getActiveLayer();
+  if (!active) return;
+  getLayerCanvas(active.id).getContext('2d').putImageData(prev, 0, 0);
+  compositeLayers();
 }
 
 // ---------- Stamp drawing ----------
 
-function drawStamp(name, x, y, color) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+function drawStamp(name, x, y, color, targetCtx) {
+  const c = targetCtx;
+  c.save();
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  c.lineWidth = 2;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
 
   switch (name) {
     case 'person-standing':
-      ctx.beginPath(); ctx.arc(x, y - 20, 5, 0, 2 * Math.PI); ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(x, y - 15); ctx.lineTo(x, y);
-      ctx.moveTo(x, y - 12); ctx.lineTo(x - 8, y - 5);
-      ctx.moveTo(x, y - 12); ctx.lineTo(x + 8, y - 5);
-      ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 15);
-      ctx.moveTo(x, y); ctx.lineTo(x + 6, y + 15);
-      ctx.stroke();
+      c.beginPath(); c.arc(x, y - 20, 5, 0, 2 * Math.PI); c.fill();
+      c.beginPath();
+      c.moveTo(x, y - 15); c.lineTo(x, y);
+      c.moveTo(x, y - 12); c.lineTo(x - 8, y - 5);
+      c.moveTo(x, y - 12); c.lineTo(x + 8, y - 5);
+      c.moveTo(x, y); c.lineTo(x - 6, y + 15);
+      c.moveTo(x, y); c.lineTo(x + 6, y + 15);
+      c.stroke();
       break;
     case 'person-walking':
-      ctx.beginPath(); ctx.arc(x, y - 20, 5, 0, 2 * Math.PI); ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(x, y - 15); ctx.lineTo(x, y - 2);
-      ctx.moveTo(x, y - 12); ctx.lineTo(x - 7, y - 4);
-      ctx.moveTo(x, y - 12); ctx.lineTo(x + 8, y - 6);
-      ctx.moveTo(x, y - 2); ctx.lineTo(x - 8, y + 12);
-      ctx.moveTo(x, y - 2); ctx.lineTo(x + 6, y + 14);
-      ctx.stroke();
+      c.beginPath(); c.arc(x, y - 20, 5, 0, 2 * Math.PI); c.fill();
+      c.beginPath();
+      c.moveTo(x, y - 15); c.lineTo(x, y - 2);
+      c.moveTo(x, y - 12); c.lineTo(x - 7, y - 4);
+      c.moveTo(x, y - 12); c.lineTo(x + 8, y - 6);
+      c.moveTo(x, y - 2); c.lineTo(x - 8, y + 12);
+      c.moveTo(x, y - 2); c.lineTo(x + 6, y + 14);
+      c.stroke();
       break;
     case 'camera':
-      ctx.strokeRect(x - 12, y - 10, 18, 12);
-      ctx.beginPath();
-      ctx.moveTo(x + 6, y - 6); ctx.lineTo(x + 16, y - 10);
-      ctx.lineTo(x + 16, y + 2); ctx.lineTo(x + 6, y - 2);
-      ctx.moveTo(x - 8, y + 2); ctx.lineTo(x - 8, y + 16);
-      ctx.moveTo(x, y + 2); ctx.lineTo(x, y + 16);
-      ctx.moveTo(x - 12, y + 16); ctx.lineTo(x - 4, y + 16);
-      ctx.moveTo(x - 4, y + 16); ctx.lineTo(x + 4, y + 16);
-      ctx.stroke();
+      c.strokeRect(x - 12, y - 10, 18, 12);
+      c.beginPath();
+      c.moveTo(x + 6, y - 6); c.lineTo(x + 16, y - 10);
+      c.lineTo(x + 16, y + 2); c.lineTo(x + 6, y - 2);
+      c.moveTo(x - 8, y + 2); c.lineTo(x - 8, y + 16);
+      c.moveTo(x, y + 2); c.lineTo(x, y + 16);
+      c.moveTo(x - 12, y + 16); c.lineTo(x - 4, y + 16);
+      c.moveTo(x - 4, y + 16); c.lineTo(x + 4, y + 16);
+      c.stroke();
       break;
     case 'light':
-      ctx.beginPath();
-      ctx.moveTo(x - 6, y - 16); ctx.lineTo(x + 6, y - 16);
-      ctx.lineTo(x + 3, y - 6); ctx.lineTo(x - 3, y - 6);
-      ctx.closePath(); ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 12);
-      ctx.moveTo(x - 6, y + 16); ctx.lineTo(x + 6, y + 16);
-      ctx.moveTo(x, y + 12); ctx.lineTo(x - 4, y + 16);
-      ctx.moveTo(x, y + 12); ctx.lineTo(x + 4, y + 16);
-      ctx.stroke();
+      c.beginPath();
+      c.moveTo(x - 6, y - 16); c.lineTo(x + 6, y - 16);
+      c.lineTo(x + 3, y - 6); c.lineTo(x - 3, y - 6);
+      c.closePath(); c.fill();
+      c.beginPath();
+      c.moveTo(x, y - 6); c.lineTo(x, y + 12);
+      c.moveTo(x - 6, y + 16); c.lineTo(x + 6, y + 16);
+      c.moveTo(x, y + 12); c.lineTo(x - 4, y + 16);
+      c.moveTo(x, y + 12); c.lineTo(x + 4, y + 16);
+      c.stroke();
       break;
     case 'arrow-camera':
-      ctx.beginPath();
-      ctx.moveTo(x - 15, y); ctx.lineTo(x + 10, y);
-      ctx.moveTo(x + 4, y - 6); ctx.lineTo(x + 12, y);
-      ctx.lineTo(x + 4, y + 6);
-      ctx.stroke();
+      c.beginPath();
+      c.moveTo(x - 15, y); c.lineTo(x + 10, y);
+      c.moveTo(x + 4, y - 6); c.lineTo(x + 12, y);
+      c.lineTo(x + 4, y + 6);
+      c.stroke();
       break;
     case 'table':
-      ctx.fillRect(x - 15, y - 5, 30, 5);
-      ctx.beginPath();
-      ctx.moveTo(x - 12, y); ctx.lineTo(x - 12, y + 14);
-      ctx.moveTo(x + 12, y); ctx.lineTo(x + 12, y + 14);
-      ctx.stroke();
+      c.fillRect(x - 15, y - 5, 30, 5);
+      c.beginPath();
+      c.moveTo(x - 12, y); c.lineTo(x - 12, y + 14);
+      c.moveTo(x + 12, y); c.lineTo(x + 12, y + 14);
+      c.stroke();
       break;
     case 'chair':
-      ctx.fillRect(x - 8, y - 14, 16, 10);
-      ctx.beginPath();
-      ctx.moveTo(x - 8, y - 4); ctx.lineTo(x - 8, y + 12);
-      ctx.moveTo(x + 8, y - 4); ctx.lineTo(x + 8, y + 12);
-      ctx.moveTo(x - 8, y + 4); ctx.lineTo(x + 8, y + 4);
-      ctx.stroke();
+      c.fillRect(x - 8, y - 14, 16, 10);
+      c.beginPath();
+      c.moveTo(x - 8, y - 4); c.lineTo(x - 8, y + 12);
+      c.moveTo(x + 8, y - 4); c.lineTo(x + 8, y + 12);
+      c.moveTo(x - 8, y + 4); c.lineTo(x + 8, y + 4);
+      c.stroke();
       break;
     case 'door':
-      ctx.strokeRect(x - 8, y - 18, 16, 32);
-      ctx.beginPath(); ctx.arc(x + 4, y, 1.5, 0, 2 * Math.PI); ctx.fill();
+      c.strokeRect(x - 8, y - 18, 16, 32);
+      c.beginPath(); c.arc(x + 4, y, 1.5, 0, 2 * Math.PI); c.fill();
       break;
   }
-  ctx.restore();
+  c.restore();
 }
 
 // ---------- Drawing ----------
@@ -504,16 +666,25 @@ function setupDrawing() {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  function applyStyle() {
-    ctx.strokeStyle = currentTool === 'eraser' ? '#ffffff' : currentColor;
-    ctx.lineWidth = currentTool === 'eraser' ? Number(brushSizeInput.value) * 3 : Number(brushSizeInput.value);
-    ctx.fillStyle = ctx.strokeStyle;
+  function getDrawCtx() {
+    const active = getActiveLayer();
+    if (!active) return null;
+    return getLayerCanvas(active.id).getContext('2d');
+  }
+
+  function applyStyle(c) {
+    c.strokeStyle = currentTool === 'eraser' ? '#ffffff' : currentColor;
+    c.lineWidth = currentTool === 'eraser' ? Number(brushSizeInput.value) * 3 : Number(brushSizeInput.value);
+    c.fillStyle = c.strokeStyle;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
   }
 
   function start(e) {
     e.preventDefault();
+    const drawCtx = getDrawCtx();
+    if (!drawCtx) return;
 
-    // Text tool: show input at click position
     if (currentTool === 'text') {
       const p = getCanvasPoint(e);
       textPosition = p;
@@ -528,79 +699,88 @@ function setupDrawing() {
       return;
     }
 
-    // Stamp tool: place stamp at click position
     if (currentTool === 'stamp' && currentStamp) {
       saveUndoSnapshot();
       const p = getCanvasPoint(e);
-      drawStamp(currentStamp, p.x, p.y, currentColor);
+      drawStamp(currentStamp, p.x, p.y, currentColor, drawCtx);
+      compositeLayers();
       return;
     }
 
     isDrawing = true;
     saveUndoSnapshot();
     startPoint = getCanvasPoint(e);
-    applyStyle();
-    ctx.beginPath();
-    ctx.moveTo(startPoint.x, startPoint.y);
+    applyStyle(drawCtx);
+    drawCtx.beginPath();
+    drawCtx.moveTo(startPoint.x, startPoint.y);
   }
 
   function move(e) {
     if (!isDrawing) return;
     e.preventDefault();
+    const drawCtx = getDrawCtx();
+    if (!drawCtx) return;
     const p = getCanvasPoint(e);
-    applyStyle();
+    applyStyle(drawCtx);
 
     if (currentTool === 'brush' || currentTool === 'eraser') {
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
+      drawCtx.lineTo(p.x, p.y);
+      drawCtx.stroke();
+      compositeLayers();
     } else {
-      ctx.putImageData(undoStack[undoStack.length - 1], 0, 0);
-      drawShape(startPoint, p);
+      const active = getActiveLayer();
+      const lc = getLayerCanvas(active.id);
+      drawCtx.putImageData(undoStack[undoStack.length - 1], 0, 0);
+      drawShape(drawCtx, startPoint, p);
+      compositeLayers();
     }
   }
 
   function end(e) {
     if (!isDrawing) return;
     isDrawing = false;
+    const drawCtx = getDrawCtx();
+    if (!drawCtx) return;
     const p = getCanvasPoint(e);
     if (currentTool !== 'brush' && currentTool !== 'eraser') {
-      ctx.putImageData(undoStack[undoStack.length - 1], 0, 0);
-      drawShape(startPoint, p);
+      drawCtx.putImageData(undoStack[undoStack.length - 1], 0, 0);
+      drawShape(drawCtx, startPoint, p);
+      compositeLayers();
     }
   }
 
-  function drawShape(from, to) {
-    ctx.beginPath();
+  function drawShape(c, from, to) {
+    c.beginPath();
     switch (currentTool) {
       case 'line':
-        ctx.moveTo(from.x, from.y);
-        ctx.lineTo(to.x, to.y);
-        ctx.stroke();
+        c.moveTo(from.x, from.y);
+        c.lineTo(to.x, to.y);
+        c.stroke();
         break;
       case 'arrow': {
-        ctx.moveTo(from.x, from.y);
-        ctx.lineTo(to.x, to.y);
-        ctx.stroke();
+        c.moveTo(from.x, from.y);
+        c.lineTo(to.x, to.y);
+        c.stroke();
         const angle = Math.atan2(to.y - from.y, to.x - from.x);
         const headLength = 15;
-        ctx.beginPath();
-        ctx.moveTo(to.x, to.y);
-        ctx.lineTo(to.x - headLength * Math.cos(angle - Math.PI / 6), to.y - headLength * Math.sin(angle - Math.PI / 6));
-        ctx.moveTo(to.x, to.y);
-        ctx.lineTo(to.x - headLength * Math.cos(angle + Math.PI / 6), to.y - headLength * Math.sin(angle + Math.PI / 6));
-        ctx.stroke();
+        c.beginPath();
+        c.moveTo(to.x, to.y);
+        c.lineTo(to.x - headLength * Math.cos(angle - Math.PI / 6), to.y - headLength * Math.sin(angle - Math.PI / 6));
+        c.moveTo(to.x, to.y);
+        c.lineTo(to.x - headLength * Math.cos(angle + Math.PI / 6), to.y - headLength * Math.sin(angle + Math.PI / 6));
+        c.stroke();
         break;
       }
       case 'rect':
-        ctx.strokeRect(from.x, from.y, to.x - from.x, to.y - from.y);
+        c.strokeRect(from.x, from.y, to.x - from.x, to.y - from.y);
         break;
       case 'ellipse': {
         const cx = (from.x + to.x) / 2;
         const cy = (from.y + to.y) / 2;
         const rx = Math.abs(to.x - from.x) / 2;
         const ry = Math.abs(to.y - from.y) / 2;
-        ctx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
-        ctx.stroke();
+        c.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
+        c.stroke();
         break;
       }
     }
@@ -615,15 +795,20 @@ function setupDrawing() {
   canvas.addEventListener('touchend', end);
 }
 
-// Text input handling
+// Text input
 function commitText() {
   const text = textInput.value.trim();
   if (text && textPosition) {
-    saveUndoSnapshot();
-    ctx.fillStyle = currentColor;
-    ctx.font = '16px sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.fillText(text, textPosition.x, textPosition.y);
+    const active = getActiveLayer();
+    if (active) {
+      saveUndoSnapshot();
+      const drawCtx = getLayerCanvas(active.id).getContext('2d');
+      drawCtx.fillStyle = currentColor;
+      drawCtx.font = '16px sans-serif';
+      drawCtx.textBaseline = 'top';
+      drawCtx.fillText(text, textPosition.x, textPosition.y);
+      compositeLayers();
+    }
   }
   textInputOverlay.style.display = 'none';
   textPosition = null;
@@ -682,9 +867,27 @@ brushSizeInput.addEventListener('input', () => {
 document.getElementById('sketch-undo').addEventListener('click', undo);
 
 document.getElementById('sketch-clear').addEventListener('click', () => {
+  const active = getActiveLayer();
+  if (!active) return;
   saveUndoSnapshot();
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const drawCtx = getLayerCanvas(active.id).getContext('2d');
+  drawCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+  compositeLayers();
+});
+
+document.getElementById('add-layer').addEventListener('click', () => {
+  if (!currentShot) return;
+  const layer = {
+    id: uid(),
+    name: `Layer ${currentShot.layers.length + 1}`,
+    data: null,
+    visible: true,
+    opacity: 1,
+  };
+  currentShot.layers.push(layer);
+  currentShot.activeLayerId = layer.id;
+  renderLayersPanel();
+  compositeLayers();
 });
 
 aspectSelect.addEventListener('change', () => {
@@ -697,7 +900,14 @@ document.getElementById('sketch-cancel').addEventListener('click', closeSketchEd
 
 document.getElementById('sketch-save').addEventListener('click', () => {
   if (!currentShot) return;
-  currentShot.sketch = canvas.toDataURL('image/png');
+
+  // Export each layer's offscreen canvas as data URL
+  currentShot.layers.forEach(layer => {
+    const lc = getLayerCanvas(layer.id);
+    const hasContent = lc.getContext('2d').getImageData(0, 0, lc.width, lc.height).data.some(v => v !== 0);
+    layer.data = hasContent ? lc.toDataURL('image/png') : null;
+  });
+
   currentShot.aspect = aspectSelect.value;
 
   const scaleX = CANVAS_W / canvas.parentElement.clientWidth;
