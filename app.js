@@ -40,20 +40,23 @@ function uid() {
 
 // Migrate old single-sketch shots to layered format
 function migrateShot(shot) {
-  if (shot.layers) return shot;
-  const layer = {
-    id: uid(),
-    name: 'Layer 1',
-    data: shot.sketch || null,
-    visible: true,
-    opacity: 1,
-  };
-  return {
-    ...shot,
-    layers: [layer],
-    activeLayerId: layer.id,
-    sketch: undefined,
-  };
+  if (!shot.layers) {
+    const layer = {
+      id: uid(),
+      name: 'Layer 1',
+      data: shot.sketch || null,
+      visible: true,
+      opacity: 1,
+    };
+    shot = {
+      ...shot,
+      layers: [layer],
+      activeLayerId: layer.id,
+      sketch: undefined,
+    };
+  }
+  if (!shot.figures) shot.figures = [];
+  return shot;
 }
 
 function migrateScene(scene) {
@@ -80,6 +83,7 @@ function createShot(data = {}) {
     activeLayerId: layer.id,
     frame: data.frame || null,
     aspect: data.aspect || '16:9',
+    figures: data.figures || [],
   };
 }
 
@@ -413,6 +417,11 @@ function compositeLayers() {
     ctx.drawImage(layerCanvas, 0, 0);
     ctx.globalAlpha = 1;
   });
+
+  // Figures render on top of all layers
+  if (currentShot.figures) {
+    currentShot.figures.forEach(fig => drawFigure(ctx, fig));
+  }
 }
 
 function loadLayerData() {
@@ -660,6 +669,211 @@ function drawStamp(name, x, y, color, targetCtx) {
   c.restore();
 }
 
+// ---------- Posable figures ----------
+
+const FIGURE_POSES = {
+  standing:  { torso: 0,  shoulderL: 15, elbowL: 5,   shoulderR: 15, elbowR: -5,  hipL: 3,   kneeL: 0,   hipR: -3,  kneeR: 0 },
+  walking:   { torso: 5,  shoulderL: 35, elbowL: 25,  shoulderR: 20, elbowR: -15, hipL: 25,  kneeL: -10, hipR: -20, kneeR: 15 },
+  sitting:   { torso: 0,  shoulderL: 20, elbowL: 45,  shoulderR: 20, elbowR: -45, hipL: 85,  kneeL: -85, hipR: 85,  kneeR: -85 },
+  aiming:    { torso: 0,  shoulderL: -75, elbowL: 0,  shoulderR: 75, elbowR: 0,   hipL: 5,   kneeL: 0,   hipR: -5,  kneeR: 0 },
+  running:   { torso: 15, shoulderL: 50, elbowL: 70,  shoulderR: 30, elbowR: -50, hipL: 45,  kneeL: -30, hipR: -35, kneeR: 40 },
+  crouching: { torso: 25, shoulderL: 35, elbowL: 40,  shoulderR: 35, elbowR: -40, hipL: 70,  kneeL: -110, hipR: 70, kneeR: -110 },
+};
+
+function computeFigurePoints(fig) {
+  const s = fig.scale;
+  const p = fig.pose;
+  const pts = {};
+
+  pts.hip = { x: fig.x, y: fig.y };
+
+  const torsoRad = (270 + p.torso) * Math.PI / 180;
+  const torsoLen = 40 * s;
+  pts.neck = {
+    x: pts.hip.x + Math.cos(torsoRad) * torsoLen,
+    y: pts.hip.y + Math.sin(torsoRad) * torsoLen,
+  };
+  pts.head = {
+    x: pts.neck.x + Math.cos(torsoRad) * 14 * s,
+    y: pts.neck.y + Math.sin(torsoRad) * 14 * s,
+  };
+  pts.headRadius = 7 * s;
+
+  const perpRad = torsoRad + Math.PI / 2;
+  const sd = 9 * s;
+  pts.shoulderL = { x: pts.neck.x + Math.cos(perpRad) * sd, y: pts.neck.y + Math.sin(perpRad) * sd };
+  pts.shoulderR = { x: pts.neck.x - Math.cos(perpRad) * sd, y: pts.neck.y - Math.sin(perpRad) * sd };
+
+  const ua = 16 * s, la = 16 * s;
+  const downRad = torsoRad + Math.PI;
+
+  const upperArmRadL = downRad + p.shoulderL * Math.PI / 180;
+  pts.elbowL = { x: pts.shoulderL.x + Math.cos(upperArmRadL) * ua, y: pts.shoulderL.y + Math.sin(upperArmRadL) * ua };
+  const lowerArmRadL = upperArmRadL + p.elbowL * Math.PI / 180;
+  pts.handL = { x: pts.elbowL.x + Math.cos(lowerArmRadL) * la, y: pts.elbowL.y + Math.sin(lowerArmRadL) * la };
+
+  const upperArmRadR = downRad - p.shoulderR * Math.PI / 180;
+  pts.elbowR = { x: pts.shoulderR.x + Math.cos(upperArmRadR) * ua, y: pts.shoulderR.y + Math.sin(upperArmRadR) * ua };
+  const lowerArmRadR = upperArmRadR + p.elbowR * Math.PI / 180;
+  pts.handR = { x: pts.elbowR.x + Math.cos(lowerArmRadR) * la, y: pts.elbowR.y + Math.sin(lowerArmRadR) * la };
+
+  const ul = 18 * s, ll = 18 * s;
+  const hipDist = 4 * s;
+  pts.hipL = { x: pts.hip.x - hipDist, y: pts.hip.y };
+  pts.hipR = { x: pts.hip.x + hipDist, y: pts.hip.y };
+
+  const upperLegRadL = Math.PI / 2 - p.hipL * Math.PI / 180;
+  pts.kneeL = { x: pts.hipL.x + Math.cos(upperLegRadL) * ul, y: pts.hipL.y + Math.sin(upperLegRadL) * ul };
+  const lowerLegRadL = upperLegRadL + p.kneeL * Math.PI / 180;
+  pts.footL = { x: pts.kneeL.x + Math.cos(lowerLegRadL) * ll, y: pts.kneeL.y + Math.sin(lowerLegRadL) * ll };
+
+  const upperLegRadR = Math.PI / 2 - p.hipR * Math.PI / 180;
+  pts.kneeR = { x: pts.hipR.x + Math.cos(upperLegRadR) * ul, y: pts.hipR.y + Math.sin(upperLegRadR) * ul };
+  const lowerLegRadR = upperLegRadR + p.kneeR * Math.PI / 180;
+  pts.footR = { x: pts.kneeR.x + Math.cos(lowerLegRadR) * ll, y: pts.kneeR.y + Math.sin(lowerLegRadR) * ll };
+
+  if (fig.flip) {
+    const cx = fig.x;
+    Object.keys(pts).forEach(k => {
+      if (pts[k] && typeof pts[k].x === 'number') {
+        pts[k].x = cx - (pts[k].x - cx);
+      }
+    });
+  }
+
+  return pts;
+}
+
+function getFigureBounds(pts) {
+  const all = Object.values(pts).filter(v => v && typeof v.x === 'number');
+  const xs = all.map(v => v.x);
+  const ys = all.map(v => v.y);
+  const pad = 15;
+  return {
+    minX: Math.min(...xs) - pad,
+    maxX: Math.max(...xs) + pad,
+    minY: Math.min(...ys) - pad,
+    maxY: Math.max(...ys) + pad,
+  };
+}
+
+function drawFigure(c, fig) {
+  const pts = computeFigurePoints(fig);
+  c.save();
+  c.strokeStyle = fig.color;
+  c.fillStyle = fig.color;
+  c.lineWidth = 2.5 * fig.scale;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  // Head
+  c.beginPath();
+  c.arc(pts.head.x, pts.head.y, pts.headRadius, 0, 2 * Math.PI);
+  c.fill();
+
+  // Torso
+  c.beginPath();
+  c.moveTo(pts.hip.x, pts.hip.y);
+  c.lineTo(pts.neck.x, pts.neck.y);
+  c.stroke();
+
+  // Arms
+  c.beginPath();
+  c.moveTo(pts.shoulderL.x, pts.shoulderL.y); c.lineTo(pts.elbowL.x, pts.elbowL.y); c.lineTo(pts.handL.x, pts.handL.y);
+  c.moveTo(pts.shoulderR.x, pts.shoulderR.y); c.lineTo(pts.elbowR.x, pts.elbowR.y); c.lineTo(pts.handR.x, pts.handR.y);
+  c.stroke();
+
+  // Legs
+  c.beginPath();
+  c.moveTo(pts.hipL.x, pts.hipL.y); c.lineTo(pts.kneeL.x, pts.kneeL.y); c.lineTo(pts.footL.x, pts.footL.y);
+  c.moveTo(pts.hipR.x, pts.hipR.y); c.lineTo(pts.kneeR.x, pts.kneeR.y); c.lineTo(pts.footR.x, pts.footR.y);
+  c.stroke();
+
+  c.restore();
+}
+
+function renderFiguresOnComposite() {
+  if (!currentShot || !currentShot.figures) return;
+  currentShot.figures.forEach(fig => drawFigure(ctx, fig));
+}
+
+// ---------- Figure editor state ----------
+
+let currentFigure = null;
+let currentFigurePose = 'standing';
+const figureEditorEl = document.getElementById('figure-editor');
+
+function openFigureEditor(fig) {
+  currentFigure = fig;
+  figureEditorEl.style.display = 'flex';
+  // Sync sliders
+  document.querySelectorAll('.joint-sliders input').forEach(slider => {
+    slider.value = fig.pose[slider.dataset.joint] ?? 0;
+  });
+  document.getElementById('figure-flip').checked = fig.flip;
+}
+
+function closeFigureEditor() {
+  figureEditorEl.style.display = 'none';
+  currentFigure = null;
+}
+
+function refreshFigureEditor() {
+  if (!currentFigure) return;
+  compositeLayers();
+  renderFiguresOnComposite();
+}
+
+// Figure preset buttons in stamps palette
+document.querySelectorAll('.figure-preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.figure-preset').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool = 'figure';
+    currentStamp = null;
+    currentFigurePose = btn.dataset.pose;
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+    stampsPalette.style.display = 'none';
+  });
+});
+
+// Pose editor sliders
+document.querySelectorAll('.joint-sliders input').forEach(slider => {
+  slider.addEventListener('input', () => {
+    if (!currentFigure) return;
+    currentFigure.pose[slider.dataset.joint] = Number(slider.value);
+    refreshFigureEditor();
+  });
+});
+
+// Preset buttons in pose editor
+document.querySelectorAll('.figure-preset-row .btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!currentFigure) return;
+    currentFigure.pose = { ...FIGURE_POSES[btn.dataset.preset] };
+    document.querySelectorAll('.joint-sliders input').forEach(slider => {
+      slider.value = currentFigure.pose[slider.dataset.joint] ?? 0;
+    });
+    refreshFigureEditor();
+  });
+});
+
+document.getElementById('figure-flip').addEventListener('change', e => {
+  if (!currentFigure) return;
+  currentFigure.flip = e.target.checked;
+  refreshFigureEditor();
+});
+
+document.getElementById('figure-delete').addEventListener('click', () => {
+  if (!currentFigure || !currentShot) return;
+  currentShot.figures = currentShot.figures.filter(f => f.id !== currentFigure.id);
+  closeFigureEditor();
+  compositeLayers();
+  renderFiguresOnComposite();
+});
+
+document.getElementById('figure-editor-close').addEventListener('click', closeFigureEditor);
+
 // ---------- Drawing ----------
 
 function setupDrawing() {
@@ -685,8 +899,44 @@ function setupDrawing() {
     const drawCtx = getDrawCtx();
     if (!drawCtx) return;
 
+    const p = getCanvasPoint(e);
+
+    // Figure tool: place a new figure
+    if (currentTool === 'figure') {
+      const fig = {
+        id: uid(),
+        x: p.x,
+        y: p.y,
+        scale: 1,
+        flip: false,
+        color: currentColor,
+        pose: { ...FIGURE_POSES[currentFigurePose] },
+      };
+      if (!currentShot.figures) currentShot.figures = [];
+      currentShot.figures.push(fig);
+      compositeLayers();
+      renderFiguresOnComposite();
+      openFigureEditor(fig);
+      // Switch back to brush
+      currentTool = 'brush';
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+      document.querySelector('.tool-btn[data-tool="brush"]').classList.add('active');
+      return;
+    }
+
+    // Check if clicking on an existing figure (for selection)
+    if (currentShot.figures && currentShot.figures.length) {
+      for (const fig of currentShot.figures) {
+        const pts = computeFigurePoints(fig);
+        const bounds = getFigureBounds(pts);
+        if (p.x >= bounds.minX && p.x <= bounds.maxX && p.y >= bounds.minY && p.y <= bounds.maxY) {
+          openFigureEditor(fig);
+          return;
+        }
+      }
+    }
+
     if (currentTool === 'text') {
-      const p = getCanvasPoint(e);
       textPosition = p;
       const wrap = canvas.parentElement;
       const scaleX = wrap.clientWidth / CANVAS_W;
@@ -900,6 +1150,14 @@ document.getElementById('sketch-cancel').addEventListener('click', closeSketchEd
 
 document.getElementById('sketch-save').addEventListener('click', () => {
   if (!currentShot) return;
+
+  // Bake figures onto the bottom layer before export
+  if (currentShot.figures && currentShot.figures.length) {
+    const bottomLayer = currentShot.layers[0];
+    const bc = getLayerCanvas(bottomLayer.id).getContext('2d');
+    currentShot.figures.forEach(fig => drawFigure(bc, fig));
+    currentShot.figures = [];
+  }
 
   // Export each layer's offscreen canvas as data URL
   currentShot.layers.forEach(layer => {

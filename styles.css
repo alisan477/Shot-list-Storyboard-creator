@@ -395,6 +395,63 @@ body {
 .stamp-btn:hover { background: var(--surface-light); }
 .stamp-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
+/* ---------- Figure editor ---------- */
+
+.figure-editor {
+  margin: 0.75rem 1.5rem;
+  padding: 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.figure-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.figure-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.joint-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.4rem;
+}
+
+.joint-sliders label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  gap: 2px;
+}
+
+.joint-sliders input[type="range"] { width: 100%; }
+
+.figure-editor-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.figure-editor-actions label {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
 #stamps-close { align-self: flex-end; }
 
 /* ---------- Text input overlay ---------- */

@@ -16,6 +16,7 @@ https://alisan477.github.io/Shot-list-Storyboard-creator/
   - Drawing tools: brush, eraser, line, arrow, rectangle, ellipse
   - **Text tool**: click canvas to place text labels
   - **Stamps**: 8 preset stamps (person, camera, light, furniture…) — click a stamp, then click canvas to place
+  - **Posable figures**: 6 pose presets (standing, walking, sitting, aiming, running, crouching). Click a preset, then click canvas to place. Click a placed figure to edit joint angles with sliders, flip, or delete.
   - Color palette (4 colors) and brush size slider (1–20px)
   - Undo (up to 20 steps) and clear canvas
   - Aspect ratio selector: 16:9, 2.39:1, 4:3, 1:1
