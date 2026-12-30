@@ -54,6 +54,8 @@
           <option value="2.39:1">2.39:1</option>
           <option value="4:3">4:3</option>
           <option value="1:1">1:1</option>
+          <option value="1.43:1">1.43:1 (IMAX)</option>
+          <option value="1.90:1">1.90:1 (IMAX)</option>
         </select>
       </label>
       <span id="page-count" class="page-count"></span>
@@ -133,9 +135,9 @@
         </div>
         <div class="tool-group">
           <span class="tool-label">Color</span>
-          <button class="color-swatch active" data-color="#1a1a2e" style="background:#1a1a2e"></button>
-          <button class="color-swatch" data-color="#e94560" style="background:#e94560"></button>
-          <button class="color-swatch" data-color="#0f3460" style="background:#0f3460"></button>
+          <button class="color-swatch active" data-color="#1a1a1a" style="background:#1a1a1a"></button>
+          <button class="color-swatch" data-color="#ffd700" style="background:#ffd700"></button>
+          <button class="color-swatch" data-color="#ff6b35" style="background:#ff6b35"></button>
           <button class="color-swatch" data-color="#ffffff" style="background:#ffffff;border:1px solid #ccc"></button>
         </div>
         <div class="tool-group">
@@ -260,10 +262,12 @@
         <div class="sketch-settings">
           <label>Aspect:
             <select id="aspect-select">
-              <option value="16:9">16:9</option>
-              <option value="2.39:1">2.39:1</option>
+              <option value="16:9" selected>16:9</option>
+              <option value="2.39:1">2.39:1 (Scope)</option>
               <option value="4:3">4:3</option>
-              <option value="1:1">1:1</option>
+              <option value="1:1">1:1 (Square)</option>
+              <option value="1.43:1">1.43:1 (IMAX 70mm)</option>
+              <option value="1.90:1">1.90:1 (IMAX Digital)</option>
             </select>
           </label>
           <span class="hint">Drag the frame edges to reframe · draw outside the frame freely</span>
