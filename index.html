@@ -8,9 +8,13 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>Shot List / Storyboard Creator</h1>
+    <div class="header-title">
+      <h1>Shot List / Storyboard Creator</h1>
+      <div class="runtime-display">Total runtime: <strong id="total-runtime">0:00</strong></div>
+    </div>
     <div class="header-actions">
       <button id="btn-add-scene" class="btn btn-primary">+ Add Scene</button>
+      <button id="btn-share" class="btn">Share Link</button>
       <button id="btn-export-csv" class="btn">Export CSV</button>
       <button id="btn-print" class="btn">Print</button>
       <button id="btn-clear" class="btn btn-danger">Clear All</button>
@@ -26,14 +30,16 @@
   </div>
 
   <template id="scene-template">
-    <section class="scene-card">
+    <section class="scene-card" draggable="true">
       <div class="scene-header">
+        <div class="drag-handle scene-drag" title="Drag to reorder">⠿</div>
         <div class="scene-fields">
           <input class="scene-number" placeholder="Scene #" aria-label="Scene number">
           <input class="scene-description" placeholder="Scene description" aria-label="Scene description">
           <input class="scene-location" placeholder="INT/EXT – Location" aria-label="Location">
           <input class="scene-time" placeholder="Day / Night" aria-label="Time of day">
         </div>
+        <div class="scene-duration">0:00</div>
         <button class="btn btn-small btn-danger scene-delete" title="Delete scene">✕</button>
       </div>
       <div class="shots-list"></div>
@@ -42,7 +48,12 @@
   </template>
 
   <template id="shot-template">
-    <div class="shot-row">
+    <div class="shot-row" draggable="true">
+      <div class="drag-handle shot-drag" title="Drag to reorder">⠿</div>
+      <div class="shot-sketch-cell">
+        <canvas class="shot-sketch" width="120" height="68"></canvas>
+        <button class="btn btn-tiny sketch-clear" title="Clear sketch">Clear</button>
+      </div>
       <input class="shot-number" placeholder="#" aria-label="Shot number">
       <select class="shot-size" aria-label="Shot size">
         <option value="">Size…</option>
@@ -55,8 +66,9 @@
         <option>ECU</option>
       </select>
       <input class="shot-description" placeholder="Action / description" aria-label="Shot description">
-      <input class="shot-movement" placeholder="Camera movement" aria-label="Camera movement">
+      <input class="shot-movement" placeholder="Movement" aria-label="Camera movement">
       <input class="shot-lens" placeholder="Lens" aria-label="Lens">
+      <input class="shot-duration" type="number" min="0" step="0.5" placeholder="sec" aria-label="Duration (seconds)">
       <button class="btn btn-small btn-danger shot-delete" title="Delete shot">✕</button>
     </div>
   </template>

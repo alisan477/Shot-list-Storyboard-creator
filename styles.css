@@ -32,16 +32,17 @@ body {
   border-bottom: 2px solid var(--accent);
 }
 
-.app-header h1 {
-  font-size: 1.4rem;
-  font-weight: 600;
+.header-title h1 { font-size: 1.4rem; font-weight: 600; }
+
+.runtime-display {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
 }
 
-.header-actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
+.runtime-display strong { color: var(--accent); font-size: 1rem; }
+
+.header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
 .btn {
   padding: 0.5rem 1rem;
@@ -55,21 +56,15 @@ body {
 }
 
 .btn:hover { background: #1a4a7a; }
-
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
+.btn-primary { background: var(--accent); border-color: var(--accent); }
 .btn-primary:hover { background: var(--accent-hover); }
-
 .btn-danger { color: #ff8a80; }
 .btn-danger:hover { background: var(--danger); color: #fff; }
-
 .btn-small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.btn-tiny { padding: 0.1rem 0.4rem; font-size: 0.7rem; }
 
 .scene-list {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 2rem;
   display: flex;
@@ -84,20 +79,40 @@ body {
   overflow: hidden;
 }
 
+.scene-card.dragging { opacity: 0.4; }
+.scene-card.drag-over { border-color: var(--accent); }
+
 .scene-header {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
   background: var(--surface-light);
 }
+
+.drag-handle {
+  cursor: grab;
+  color: var(--text-muted);
+  font-size: 1.2rem;
+  user-select: none;
+  padding: 0 0.25rem;
+}
+
+.drag-handle:active { cursor: grabbing; }
 
 .scene-fields {
   display: grid;
   grid-template-columns: 80px 2fr 1fr 100px;
   gap: 0.5rem;
   flex: 1;
+}
+
+.scene-duration {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  min-width: 50px;
+  text-align: right;
 }
 
 .scene-fields input,
@@ -119,22 +134,37 @@ body {
   border-color: var(--accent);
 }
 
-.shots-list {
-  padding: 0.5rem 1rem;
-  display: flex;
-  flex-direction: column;
-}
+.shots-list { padding: 0.5rem 1rem; }
 
 .shot-row {
   display: grid;
-  grid-template-columns: 50px 100px 2fr 1fr 80px 30px;
+  grid-template-columns: 24px 130px 50px 90px 2fr 90px 70px 60px 30px;
   gap: 0.5rem;
   align-items: center;
-  padding: 0.4rem 0;
+  padding: 0.5rem 0;
   border-bottom: 1px solid var(--border);
 }
 
 .shot-row:last-child { border-bottom: none; }
+.shot-row.dragging { opacity: 0.4; }
+.shot-row.drag-over { background: var(--surface-light); }
+
+.shot-sketch-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+}
+
+.shot-sketch {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.shot-duration { text-align: center; }
 
 .btn-add-shot { margin: 0.5rem 1rem 1rem; }
 
@@ -154,15 +184,18 @@ body {
   .btn,
   .scene-delete,
   .shot-delete,
-  .btn-add-shot { display: none !important; }
+  .btn-add-shot,
+  .drag-handle,
+  .sketch-clear { display: none !important; }
   .app-header { border-bottom: 2px solid #000; }
   .scene-card { border: 1px solid #ccc; page-break-inside: avoid; }
   .scene-header { background: #f0f0f0; }
   input, select { border: none !important; background: transparent !important; color: #000 !important; }
+  .shot-sketch { border: 1px solid #ccc !important; }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1000px) {
   .scene-fields { grid-template-columns: 1fr 1fr; }
-  .shot-row { grid-template-columns: 1fr 1fr; }
+  .shot-row { grid-template-columns: 24px 130px 1fr 1fr; }
   .app-header { flex-direction: column; align-items: flex-start; }
 }
