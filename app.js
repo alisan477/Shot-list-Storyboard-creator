@@ -1,12 +1,15 @@
 const STORAGE_KEY = 'shotlist-scenes';
+const NUMBERING_KEY = 'production-numbering';
 
 let scenes = loadScenes();
+let productionNumbering = localStorage.getItem(NUMBERING_KEY) === 'true';
 
 const sceneListEl = document.getElementById('scene-list');
 const emptyStateEl = document.getElementById('empty-state');
 const sceneTemplate = document.getElementById('scene-template');
 const shotTemplate = document.getElementById('shot-template');
 const totalRuntimeEl = document.getElementById('total-runtime');
+const numberingToggle = document.getElementById('production-numbering');
 
 // ---------- Storage ----------
 
@@ -59,6 +62,29 @@ function createScene(data = {}) {
     shots: (data.shots || []).map(s => createShot(s)),
   };
 }
+
+// ---------- Production numbering ----------
+
+function renumberScene(scene) {
+  if (!productionNumbering) return;
+  const sceneNum = scene.number || '?';
+  scene.shots.forEach((shot, i) => {
+    shot.number = sceneNum + String.fromCharCode(65 + (i % 26));
+  });
+}
+
+function renumberAll() {
+  scenes.forEach(renumberScene);
+  saveScenes();
+  render();
+}
+
+numberingToggle.checked = productionNumbering;
+numberingToggle.addEventListener('change', () => {
+  productionNumbering = numberingToggle.checked;
+  localStorage.setItem(NUMBERING_KEY, productionNumbering);
+  renumberAll();
+});
 
 // ---------- Duration ----------
 
@@ -146,6 +172,10 @@ function renderShot(shot, scene) {
   row.querySelector('.shot-lens').value = shot.lens || '';
   row.querySelector('.shot-duration').value = shot.duration || '';
 
+  if (productionNumbering) {
+    row.querySelector('.shot-number').readOnly = true;
+  }
+
   bindShotEvents(rowEl, shot, scene);
   initShotDrag(rowEl, shot, scene);
   renderThumbnail(row.querySelector('.shot-thumb'), shot);
@@ -166,8 +196,8 @@ function renderThumbnail(canvas, shot) {
     const frame = shot.frame || defaultFrame(shot.aspect);
     ctx.drawImage(
       img,
-      frame.x, frame.y, frame.w, frame.h,  // source rect
-      0, 0, canvas.width, canvas.height     // dest rect
+      frame.x, frame.y, frame.w, frame.h,
+      0, 0, canvas.width, canvas.height
     );
   };
   img.src = shot.sketch;
@@ -177,7 +207,9 @@ function bindSceneEvents(cardEl, scene) {
   ['number', 'description', 'location', 'time'].forEach(field => {
     cardEl.querySelector(`.scene-${field}`).addEventListener('input', e => {
       scene[field] = e.target.value;
+      if (field === 'number' && productionNumbering) renumberScene(scene);
       saveScenes();
+      if (field === 'number' && productionNumbering) render();
     });
   });
 
@@ -191,6 +223,7 @@ function bindSceneEvents(cardEl, scene) {
 
   cardEl.querySelector('.btn-add-shot').addEventListener('click', () => {
     scene.shots.push(createShot());
+    renumberScene(scene);
     saveScenes();
     render();
   });
@@ -212,6 +245,7 @@ function bindShotEvents(rowEl, shot, scene) {
 
   rowEl.querySelector('.shot-delete').addEventListener('click', () => {
     scene.shots = scene.shots.filter(s => s.id !== shot.id);
+    renumberScene(scene);
     saveScenes();
     render();
   });
@@ -285,6 +319,8 @@ function initShotDrag(rowEl, shot, scene) {
     const toIdx = toScene.shots.findIndex(s => s.id === shot.id);
     toScene.shots.splice(toIdx < 0 ? toScene.shots.length : toIdx, 0, moved);
     dragShot = null;
+    renumberScene(fromScene);
+    if (fromScene !== toScene) renumberScene(toScene);
     saveScenes();
     render();
   });
@@ -300,25 +336,29 @@ const aspectSelect = document.getElementById('aspect-select');
 const brushSizeInput = document.getElementById('brush-size');
 const brushSizeVal = document.getElementById('brush-size-val');
 const sketchTitle = document.getElementById('sketch-title');
+const stampsPalette = document.getElementById('stamps-palette');
+const textInputOverlay = document.getElementById('text-input-overlay');
+const textInput = document.getElementById('text-input');
 
 let currentShot = null;
 let currentScene = null;
 let currentTool = 'brush';
 let currentColor = '#1a1a2e';
+let currentStamp = null;
 let isDrawing = false;
 let startPoint = null;
-let snapshot = null;
 const undoStack = [];
+let textPosition = null;
 
 function openSketchEditor(shot, scene) {
   currentShot = shot;
   currentScene = scene;
   undoStack.length = 0;
+  currentStamp = null;
 
   const label = shot.number ? `Shot ${shot.number}` : 'Untitled shot';
   sketchTitle.textContent = `Sketch Editor — ${label}`;
 
-  // Load existing sketch or start fresh
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (shot.sketch) {
@@ -327,10 +367,12 @@ function openSketchEditor(shot, scene) {
     img.src = shot.sketch;
   }
 
-  // Set aspect and frame
   aspectSelect.value = shot.aspect || '16:9';
   const frame = shot.frame || defaultFrame(shot.aspect);
   updateFrameOverlay(frame);
+
+  stampsPalette.style.display = 'none';
+  textInputOverlay.style.display = 'none';
 
   modal.style.display = 'flex';
 }
@@ -339,6 +381,7 @@ function closeSketchEditor() {
   modal.style.display = 'none';
   currentShot = null;
   currentScene = null;
+  currentStamp = null;
 }
 
 function updateFrameOverlay(frame) {
@@ -371,6 +414,92 @@ function undo() {
   if (prev) ctx.putImageData(prev, 0, 0);
 }
 
+// ---------- Stamp drawing ----------
+
+function drawStamp(name, x, y, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (name) {
+    case 'person-standing':
+      ctx.beginPath(); ctx.arc(x, y - 20, 5, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x, y - 15); ctx.lineTo(x, y);
+      ctx.moveTo(x, y - 12); ctx.lineTo(x - 8, y - 5);
+      ctx.moveTo(x, y - 12); ctx.lineTo(x + 8, y - 5);
+      ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 15);
+      ctx.moveTo(x, y); ctx.lineTo(x + 6, y + 15);
+      ctx.stroke();
+      break;
+    case 'person-walking':
+      ctx.beginPath(); ctx.arc(x, y - 20, 5, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x, y - 15); ctx.lineTo(x, y - 2);
+      ctx.moveTo(x, y - 12); ctx.lineTo(x - 7, y - 4);
+      ctx.moveTo(x, y - 12); ctx.lineTo(x + 8, y - 6);
+      ctx.moveTo(x, y - 2); ctx.lineTo(x - 8, y + 12);
+      ctx.moveTo(x, y - 2); ctx.lineTo(x + 6, y + 14);
+      ctx.stroke();
+      break;
+    case 'camera':
+      ctx.strokeRect(x - 12, y - 10, 18, 12);
+      ctx.beginPath();
+      ctx.moveTo(x + 6, y - 6); ctx.lineTo(x + 16, y - 10);
+      ctx.lineTo(x + 16, y + 2); ctx.lineTo(x + 6, y - 2);
+      ctx.moveTo(x - 8, y + 2); ctx.lineTo(x - 8, y + 16);
+      ctx.moveTo(x, y + 2); ctx.lineTo(x, y + 16);
+      ctx.moveTo(x - 12, y + 16); ctx.lineTo(x - 4, y + 16);
+      ctx.moveTo(x - 4, y + 16); ctx.lineTo(x + 4, y + 16);
+      ctx.stroke();
+      break;
+    case 'light':
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y - 16); ctx.lineTo(x + 6, y - 16);
+      ctx.lineTo(x + 3, y - 6); ctx.lineTo(x - 3, y - 6);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 12);
+      ctx.moveTo(x - 6, y + 16); ctx.lineTo(x + 6, y + 16);
+      ctx.moveTo(x, y + 12); ctx.lineTo(x - 4, y + 16);
+      ctx.moveTo(x, y + 12); ctx.lineTo(x + 4, y + 16);
+      ctx.stroke();
+      break;
+    case 'arrow-camera':
+      ctx.beginPath();
+      ctx.moveTo(x - 15, y); ctx.lineTo(x + 10, y);
+      ctx.moveTo(x + 4, y - 6); ctx.lineTo(x + 12, y);
+      ctx.lineTo(x + 4, y + 6);
+      ctx.stroke();
+      break;
+    case 'table':
+      ctx.fillRect(x - 15, y - 5, 30, 5);
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y); ctx.lineTo(x - 12, y + 14);
+      ctx.moveTo(x + 12, y); ctx.lineTo(x + 12, y + 14);
+      ctx.stroke();
+      break;
+    case 'chair':
+      ctx.fillRect(x - 8, y - 14, 16, 10);
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y - 4); ctx.lineTo(x - 8, y + 12);
+      ctx.moveTo(x + 8, y - 4); ctx.lineTo(x + 8, y + 12);
+      ctx.moveTo(x - 8, y + 4); ctx.lineTo(x + 8, y + 4);
+      ctx.stroke();
+      break;
+    case 'door':
+      ctx.strokeRect(x - 8, y - 18, 16, 32);
+      ctx.beginPath(); ctx.arc(x + 4, y, 1.5, 0, 2 * Math.PI); ctx.fill();
+      break;
+  }
+  ctx.restore();
+}
+
+// ---------- Drawing ----------
+
 function setupDrawing() {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -383,6 +512,30 @@ function setupDrawing() {
 
   function start(e) {
     e.preventDefault();
+
+    // Text tool: show input at click position
+    if (currentTool === 'text') {
+      const p = getCanvasPoint(e);
+      textPosition = p;
+      const wrap = canvas.parentElement;
+      const scaleX = wrap.clientWidth / CANVAS_W;
+      const scaleY = wrap.clientHeight / CANVAS_H;
+      textInputOverlay.style.display = 'block';
+      textInputOverlay.style.left = (p.x * scaleX) + 'px';
+      textInputOverlay.style.top = (p.y * scaleY) + 'px';
+      textInput.value = '';
+      textInput.focus();
+      return;
+    }
+
+    // Stamp tool: place stamp at click position
+    if (currentTool === 'stamp' && currentStamp) {
+      saveUndoSnapshot();
+      const p = getCanvasPoint(e);
+      drawStamp(currentStamp, p.x, p.y, currentColor);
+      return;
+    }
+
     isDrawing = true;
     saveUndoSnapshot();
     startPoint = getCanvasPoint(e);
@@ -401,7 +554,6 @@ function setupDrawing() {
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
     } else {
-      // Preview shapes: restore snapshot, draw shape
       ctx.putImageData(undoStack[undoStack.length - 1], 0, 0);
       drawShape(startPoint, p);
     }
@@ -463,12 +615,55 @@ function setupDrawing() {
   canvas.addEventListener('touchend', end);
 }
 
-// Toolbar events
-document.querySelectorAll('.tool-btn').forEach(btn => {
+// Text input handling
+function commitText() {
+  const text = textInput.value.trim();
+  if (text && textPosition) {
+    saveUndoSnapshot();
+    ctx.fillStyle = currentColor;
+    ctx.font = '16px sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.fillText(text, textPosition.x, textPosition.y);
+  }
+  textInputOverlay.style.display = 'none';
+  textPosition = null;
+}
+
+textInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); commitText(); }
+  if (e.key === 'Escape') { textInputOverlay.style.display = 'none'; textPosition = null; }
+});
+textInput.addEventListener('blur', commitText);
+
+// ---------- Toolbar events ----------
+
+document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentTool = btn.dataset.tool;
+    currentStamp = null;
+    stampsPalette.style.display = 'none';
+    document.querySelectorAll('.stamp-btn').forEach(b => b.classList.remove('active'));
+  });
+});
+
+document.getElementById('stamps-btn').addEventListener('click', () => {
+  stampsPalette.style.display = stampsPalette.style.display === 'none' ? 'flex' : 'none';
+});
+
+document.getElementById('stamps-close').addEventListener('click', () => {
+  stampsPalette.style.display = 'none';
+});
+
+document.querySelectorAll('.stamp-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.stamp-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentStamp = btn.dataset.stamp;
+    currentTool = 'stamp';
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+    stampsPalette.style.display = 'none';
   });
 });
 
@@ -519,7 +714,7 @@ document.getElementById('sketch-save').addEventListener('click', () => {
   closeSketchEditor();
 });
 
-// Frame overlay dragging (move + resize via corner handles)
+// Frame overlay dragging
 let frameDrag = null;
 
 frameOverlay.addEventListener('mousedown', e => {
@@ -541,7 +736,6 @@ document.addEventListener('mousemove', e => {
   if (!frameDrag) return;
   const dx = e.clientX - frameDrag.startX;
   const dy = e.clientY - frameDrag.startY;
-  const wrap = canvas.parentElement;
 
   if (frameDrag.mode === 'move') {
     frameOverlay.style.left = (frameDrag.origLeft + dx) + 'px';
