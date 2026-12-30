@@ -21,6 +21,8 @@ body {
   min-height: 100vh;
 }
 
+/* ---------- Header ---------- */
+
 .app-header {
   display: flex;
   justify-content: space-between;
@@ -34,12 +36,7 @@ body {
 
 .header-title h1 { font-size: 1.4rem; font-weight: 600; }
 
-.runtime-display {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-top: 0.25rem;
-}
-
+.runtime-display { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem; }
 .runtime-display strong { color: var(--accent); font-size: 1rem; }
 
 .header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -61,7 +58,8 @@ body {
 .btn-danger { color: #ff8a80; }
 .btn-danger:hover { background: var(--danger); color: #fff; }
 .btn-small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
-.btn-tiny { padding: 0.1rem 0.4rem; font-size: 0.7rem; }
+
+/* ---------- Scene list ---------- */
 
 .scene-list {
   max-width: 1400px;
@@ -134,6 +132,8 @@ body {
   border-color: var(--accent);
 }
 
+/* ---------- Shot rows ---------- */
+
 .shots-list { padding: 0.5rem 1rem; }
 
 .shot-row {
@@ -149,20 +149,31 @@ body {
 .shot-row.dragging { opacity: 0.4; }
 .shot-row.drag-over { background: var(--surface-light); }
 
-.shot-sketch-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: center;
-}
-
-.shot-sketch {
+.shot-thumb-btn {
+  position: relative;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: #fff;
-  cursor: crosshair;
-  touch-action: none;
+  cursor: pointer;
+  overflow: hidden;
+  width: 120px;
+  height: 68px;
 }
+
+.shot-thumb { display: block; width: 120px; height: 68px; }
+
+.thumb-hint {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-size: 0.7rem;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.shot-thumb-btn:hover .thumb-hint { opacity: 1; }
 
 .shot-duration { text-align: center; }
 
@@ -177,7 +188,159 @@ body {
 
 .empty-state strong { color: var(--accent); }
 
-/* Print styles */
+/* ---------- Modal ---------- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.modal-content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 900px;
+  width: 100%;
+  max-height: 95vh;
+  overflow-y: auto;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h2 { font-size: 1.1rem; }
+
+/* ---------- Sketch editor ---------- */
+
+.sketch-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--surface-light);
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+
+.tool-group { display: flex; align-items: center; gap: 0.4rem; }
+
+.tool-label { font-size: 0.8rem; color: var(--text-muted); }
+
+.tool-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tool-btn:hover { background: var(--surface-light); }
+.tool-btn.active { background: var(--accent); border-color: var(--accent); }
+
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.color-swatch.active { border-color: var(--accent); }
+
+#brush-size { width: 80px; }
+
+.sketch-canvas-wrap {
+  position: relative;
+  margin: 1.5rem auto;
+  width: 640px;
+  max-width: 100%;
+}
+
+#sketch-canvas {
+  display: block;
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+#frame-overlay {
+  position: absolute;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.4);
+}
+
+.frame-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, transparent 33.33%, rgba(233, 69, 96, 0.3) 33.33%, rgba(233, 69, 96, 0.3) 33.66%, transparent 33.66%, transparent 66.66%, rgba(233, 69, 96, 0.3) 66.66%, rgba(233, 69, 96, 0.3) 67%, transparent 67%),
+    linear-gradient(to bottom, transparent 33.33%, rgba(233, 69, 96, 0.3) 33.33%, rgba(233, 69, 96, 0.3) 33.66%, transparent 33.66%, transparent 66.66%, rgba(233, 69, 96, 0.3) 66.66%, rgba(233, 69, 96, 0.3) 67%, transparent 67%);
+  pointer-events: none;
+}
+
+.frame-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: nwse-resize;
+}
+
+.frame-handle-tl { top: -6px; left: -6px; cursor: nwse-resize; }
+.frame-handle-tr { top: -6px; right: -6px; cursor: nesw-resize; }
+.frame-handle-bl { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.frame-handle-br { bottom: -6px; right: -6px; cursor: nwse-resize; }
+
+.sketch-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.sketch-settings { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.sketch-settings label { font-size: 0.9rem; }
+.sketch-settings select {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.hint { font-size: 0.8rem; color: var(--text-muted); }
+.sketch-actions { display: flex; gap: 0.5rem; }
+
+/* ---------- Print ---------- */
+
 @media print {
   body { background: #fff; color: #000; }
   .app-header .header-actions,
@@ -186,16 +349,18 @@ body {
   .shot-delete,
   .btn-add-shot,
   .drag-handle,
-  .sketch-clear { display: none !important; }
+  .thumb-hint { display: none !important; }
   .app-header { border-bottom: 2px solid #000; }
   .scene-card { border: 1px solid #ccc; page-break-inside: avoid; }
   .scene-header { background: #f0f0f0; }
   input, select { border: none !important; background: transparent !important; color: #000 !important; }
-  .shot-sketch { border: 1px solid #ccc !important; }
+  .shot-thumb-btn { border: 1px solid #ccc !important; }
+  .modal { display: none !important; }
 }
 
 @media (max-width: 1000px) {
   .scene-fields { grid-template-columns: 1fr 1fr; }
   .shot-row { grid-template-columns: 24px 130px 1fr 1fr; }
   .app-header { flex-direction: column; align-items: flex-start; }
+  .sketch-canvas-wrap { width: 100%; }
 }
