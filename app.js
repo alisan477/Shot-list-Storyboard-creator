@@ -167,11 +167,155 @@ function defaultFrame(aspect) {
   };
 }
 
+// ---------- View toggle & pages ----------
+
+let currentView = 'list';
+let pageGrid = '2x3';
+let pageAspect = '16:9';
+
+const pagesViewEl = document.getElementById('pages-view');
+const pagesContainerEl = document.getElementById('pages-container');
+const pageCountEl = document.getElementById('page-count');
+
+document.getElementById('btn-view-list').addEventListener('click', () => switchView('list'));
+document.getElementById('btn-view-pages').addEventListener('click', () => switchView('pages'));
+
+document.getElementById('page-grid').addEventListener('change', e => {
+  pageGrid = e.target.value;
+  renderPages();
+});
+
+document.getElementById('page-aspect').addEventListener('change', e => {
+  pageAspect = e.target.value;
+  renderPages();
+});
+
+function switchView(view) {
+  currentView = view;
+  document.body.classList.remove('view-list', 'view-pages');
+  document.body.classList.add(`view-${view}`);
+  document.getElementById('btn-view-list').classList.toggle('active', view === 'list');
+  document.getElementById('btn-view-pages').classList.toggle('active', view === 'pages');
+  sceneListEl.style.display = view === 'list' ? '' : 'none';
+  emptyStateEl.style.display = (view === 'list' && scenes.length === 0) ? 'block' : 'none';
+  pagesViewEl.style.display = view === 'pages' ? 'block' : 'none';
+  if (view === 'pages') renderPages();
+}
+
+function flattenShots() {
+  const result = [];
+  scenes.forEach(scene => {
+    scene.shots.forEach(shot => {
+      result.push({ scene, shot });
+    });
+  });
+  return result;
+}
+
+function renderPages() {
+  pagesContainerEl.innerHTML = '';
+  const all = flattenShots();
+
+  if (!all.length) {
+    pagesContainerEl.innerHTML = '<p style="color:var(--text-muted);text-align:center;padding:2rem">No shots to lay out yet.</p>';
+    pageCountEl.textContent = '';
+    return;
+  }
+
+  const [cols, rows] = pageGrid.split('x').map(Number);
+  const perPage = cols * rows;
+  const pageCount = Math.ceil(all.length / perPage);
+  pageCountEl.textContent = `${pageCount} page${pageCount > 1 ? 's' : ''} · ${all.length} shot${all.length > 1 ? 's' : ''}`;
+
+  const aspect = ASPECTS[pageAspect] || ASPECTS['16:9'];
+  const frameW = 200;
+  const frameH = Math.round(frameW * aspect.h / aspect.w);
+
+  for (let p = 0; p < pageCount; p++) {
+    const sheet = document.createElement('div');
+    sheet.className = 'page-sheet';
+
+    const grid = document.createElement('div');
+    grid.className = `page-grid cols-${cols}`;
+
+    for (let i = 0; i < perPage; i++) {
+      const idx = p * perPage + i;
+      const cell = document.createElement('div');
+      cell.className = 'page-cell';
+
+      if (idx < all.length) {
+        const { shot } = all[idx];
+
+        const frame = document.createElement('div');
+        frame.className = 'page-frame';
+        frame.style.aspectRatio = `${aspect.w} / ${aspect.h}`;
+
+        const thumbCanvas = document.createElement('canvas');
+        thumbCanvas.width = 240;
+        thumbCanvas.height = Math.round(240 * aspect.h / aspect.w);
+        frame.appendChild(thumbCanvas);
+        renderPageThumbnail(thumbCanvas, shot, pageAspect);
+
+        const caption = document.createElement('div');
+        caption.className = 'page-caption';
+        const num = document.createElement('span');
+        num.className = 'shot-num';
+        num.textContent = shot.number || ` Shot ${idx + 1}`;
+        const desc = document.createElement('span');
+        desc.className = 'shot-desc';
+        desc.textContent = shot.description || '';
+        caption.appendChild(num);
+        caption.appendChild(desc);
+
+        cell.appendChild(frame);
+        cell.appendChild(caption);
+      } else {
+        const frame = document.createElement('div');
+        frame.className = 'page-frame';
+        frame.style.aspectRatio = `${aspect.w} / ${aspect.h}`;
+        const ph = document.createElement('div');
+        ph.className = 'frame-placeholder';
+        ph.textContent = '—';
+        frame.appendChild(ph);
+        cell.appendChild(frame);
+      }
+
+      grid.appendChild(cell);
+    }
+
+    const pageNum = document.createElement('div');
+    pageNum.className = 'page-number';
+    pageNum.textContent = `Page ${p + 1} of ${pageCount}`;
+
+    sheet.appendChild(grid);
+    sheet.appendChild(pageNum);
+    pagesContainerEl.appendChild(sheet);
+  }
+}
+
+function renderPageThumbnail(canvas, shot, aspect) {
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const frame = shot.frame || defaultFrame(shot.aspect);
+  (shot.layers || []).forEach(layer => {
+    if (!layer.visible || !layer.data) return;
+    const img = new Image();
+    img.onload = () => {
+      ctx.globalAlpha = layer.opacity;
+      ctx.drawImage(img, frame.x, frame.y, frame.w, frame.h, 0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+    };
+    img.src = layer.data;
+  });
+}
+
 // ---------- Rendering ----------
 
 function render() {
   sceneListEl.innerHTML = '';
-  emptyStateEl.style.display = scenes.length ? 'none' : 'block';
+  emptyStateEl.style.display = (currentView === 'list' && scenes.length === 0) ? 'block' : 'none';
 
   scenes.forEach(scene => {
     const card = sceneTemplate.content.cloneNode(true);
@@ -193,6 +337,7 @@ function render() {
   });
 
   updateRuntimeDisplays();
+  if (currentView === 'pages') renderPages();
 }
 
 function renderShot(shot, scene) {
@@ -1288,4 +1433,5 @@ document.getElementById('btn-clear').addEventListener('click', () => {
 });
 
 setupDrawing();
+document.body.classList.add('view-list');
 render();

@@ -11,6 +11,8 @@ https://alisan477.github.io/Shot-list-Storyboard-creator/
 - **Scenes**: number, description, location (INT/EXT), time of day
 - **Shots**: number, size (EWS–ECU), action, camera movement, lens, duration
 - **Production numbering**: toggle "1A numbering" in the header to auto-number shots within each scene (1A, 1B, 2A…)
+- **Two views**: List view (edit scenes/shots) and Pages view (print-ready storyboard pages)
+- **Pages view**: arrange shots on virtual pages with configurable grid (2×2, 2×3, 3×4) and frame aspect ratio. Each cell shows the shot thumbnail, number, and description. Prints one page per sheet.
 - **Sketch editor** (click a shot thumbnail):
   - **Layers**: multiple drawing layers per shot with visibility toggles, opacity sliders, and add/delete
   - Drawing tools: brush, eraser, line, arrow, rectangle, ellipse
@@ -25,7 +27,7 @@ https://alisan477.github.io/Shot-list-Storyboard-creator/
 - **Drag-and-drop**: reorder scenes, reorder/move shots between scenes
 - **Runtime calculator**: per-shot duration, per-scene subtotal, total runtime
 - **Share via URL**: encode the entire project in a shareable link
-- **Export**: CSV and print-friendly view
+- **Export**: CSV and print-friendly view (list or pages)
 - Auto-saves to browser localStorage
 
 ## Run locally
