@@ -12,6 +12,7 @@ https://alisan477.github.io/Shot-list-Storyboard-creator/
 - **Shots**: number, size (EWS–ECU), action, camera movement, lens, duration
 - **Production numbering**: toggle "1A numbering" in the header to auto-number shots within each scene (1A, 1B, 2A…)
 - **Sketch editor** (click a shot thumbnail):
+  - **Layers**: multiple drawing layers per shot with visibility toggles, opacity sliders, and add/delete
   - Drawing tools: brush, eraser, line, arrow, rectangle, ellipse
   - **Text tool**: click canvas to place text labels
   - **Stamps**: 8 preset stamps (person, camera, light, furniture…) — click a stamp, then click canvas to place

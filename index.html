@@ -146,17 +146,26 @@
         <button id="stamps-close" class="btn btn-small">Close</button>
       </div>
 
-      <div class="sketch-canvas-wrap">
-        <canvas id="sketch-canvas" width="640" height="480"></canvas>
-        <div id="frame-overlay">
-          <div class="frame-grid"></div>
-          <div class="frame-handle frame-handle-tl"></div>
-          <div class="frame-handle frame-handle-tr"></div>
-          <div class="frame-handle frame-handle-bl"></div>
-          <div class="frame-handle frame-handle-br"></div>
+      <div class="sketch-editor-body">
+        <div class="layers-panel">
+          <div class="layers-header">
+            <span>Layers</span>
+            <button id="add-layer" class="btn btn-tiny" title="Add layer">+</button>
+          </div>
+          <div id="layers-list"></div>
         </div>
-        <div id="text-input-overlay" style="display:none">
-          <input type="text" id="text-input" placeholder="Type text…">
+        <div class="sketch-canvas-wrap">
+          <canvas id="sketch-canvas" width="640" height="480"></canvas>
+          <div id="frame-overlay">
+            <div class="frame-grid"></div>
+            <div class="frame-handle frame-handle-tl"></div>
+            <div class="frame-handle frame-handle-tr"></div>
+            <div class="frame-handle frame-handle-bl"></div>
+            <div class="frame-handle frame-handle-br"></div>
+          </div>
+          <div id="text-input-overlay" style="display:none">
+            <input type="text" id="text-input" placeholder="Type text…">
+          </div>
         </div>
       </div>
 
