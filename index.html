@@ -21,14 +21,13 @@
     </div>
   </header>
 
-  <main id="scene-list" class="scene-list">
-    <!-- Scenes rendered here -->
-  </main>
+  <main id="scene-list" class="scene-list"></main>
 
   <div id="empty-state" class="empty-state">
     <p>No scenes yet. Click <strong>+ Add Scene</strong> to start your shot list.</p>
   </div>
 
+  <!-- Scene card template -->
   <template id="scene-template">
     <section class="scene-card" draggable="true">
       <div class="scene-header">
@@ -47,13 +46,14 @@
     </section>
   </template>
 
+  <!-- Shot row template -->
   <template id="shot-template">
     <div class="shot-row" draggable="true">
       <div class="drag-handle shot-drag" title="Drag to reorder">⠿</div>
-      <div class="shot-sketch-cell">
-        <canvas class="shot-sketch" width="120" height="68"></canvas>
-        <button class="btn btn-tiny sketch-clear" title="Clear sketch">Clear</button>
-      </div>
+      <button class="shot-thumb-btn" title="Open sketch editor">
+        <canvas class="shot-thumb" width="120" height="68"></canvas>
+        <span class="thumb-hint">✎</span>
+      </button>
       <input class="shot-number" placeholder="#" aria-label="Shot number">
       <select class="shot-size" aria-label="Shot size">
         <option value="">Size…</option>
@@ -72,6 +72,72 @@
       <button class="btn btn-small btn-danger shot-delete" title="Delete shot">✕</button>
     </div>
   </template>
+
+  <!-- Sketch editor modal -->
+  <div id="sketch-modal" class="modal" style="display:none">
+    <div class="modal-content sketch-editor">
+      <div class="modal-header">
+        <h2 id="sketch-title">Sketch Editor</h2>
+        <button id="sketch-close" class="btn btn-small">✕</button>
+      </div>
+
+      <div class="sketch-toolbar">
+        <div class="tool-group">
+          <button class="tool-btn active" data-tool="brush" title="Brush">🖌</button>
+          <button class="tool-btn" data-tool="eraser" title="Eraser">🧽</button>
+          <button class="tool-btn" data-tool="line" title="Line">╱</button>
+          <button class="tool-btn" data-tool="arrow" title="Arrow">→</button>
+          <button class="tool-btn" data-tool="rect" title="Rectangle">▭</button>
+          <button class="tool-btn" data-tool="ellipse" title="Ellipse">◯</button>
+        </div>
+        <div class="tool-group">
+          <span class="tool-label">Color</span>
+          <button class="color-swatch active" data-color="#1a1a2e" style="background:#1a1a2e"></button>
+          <button class="color-swatch" data-color="#e94560" style="background:#e94560"></button>
+          <button class="color-swatch" data-color="#0f3460" style="background:#0f3460"></button>
+          <button class="color-swatch" data-color="#ffffff" style="background:#ffffff;border:1px solid #ccc"></button>
+        </div>
+        <div class="tool-group">
+          <span class="tool-label">Size</span>
+          <input type="range" id="brush-size" min="1" max="20" value="3">
+          <span id="brush-size-val">3</span>
+        </div>
+        <div class="tool-group">
+          <button id="sketch-undo" class="btn btn-small" title="Undo">↶ Undo</button>
+          <button id="sketch-clear" class="btn btn-small btn-danger" title="Clear canvas">Clear</button>
+        </div>
+      </div>
+
+      <div class="sketch-canvas-wrap">
+        <canvas id="sketch-canvas" width="640" height="480"></canvas>
+        <div id="frame-overlay">
+          <div class="frame-grid"></div>
+          <div class="frame-handle frame-handle-tl"></div>
+          <div class="frame-handle frame-handle-tr"></div>
+          <div class="frame-handle frame-handle-bl"></div>
+          <div class="frame-handle frame-handle-br"></div>
+        </div>
+      </div>
+
+      <div class="sketch-footer">
+        <div class="sketch-settings">
+          <label>Aspect:
+            <select id="aspect-select">
+              <option value="16:9">16:9</option>
+              <option value="2.39:1">2.39:1</option>
+              <option value="4:3">4:3</option>
+              <option value="1:1">1:1</option>
+            </select>
+          </label>
+          <span class="hint">Drag the frame edges to reframe · draw outside the frame freely</span>
+        </div>
+        <div class="sketch-actions">
+          <button id="sketch-cancel" class="btn">Cancel</button>
+          <button id="sketch-save" class="btn btn-primary">Save Sketch</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

@@ -10,9 +10,15 @@ https://alisan477.github.io/Shot-list-Storyboard-creator/
 
 - **Scenes**: number, description, location (INT/EXT), time of day
 - **Shots**: number, size (EWS–ECU), action, camera movement, lens, duration
-- **Storyboard sketch pads**: draw directly on each shot (mouse or touch)
-- **Drag-and-drop**: reorder scenes and shots, move shots between scenes
-- **Runtime calculator**: per-scene and total runtime from shot durations
+- **Sketch editor** (click a shot thumbnail):
+  - Drawing tools: brush, eraser, line, arrow, rectangle, ellipse
+  - Color palette and adjustable brush size
+  - Undo (up to 20 steps) and clear canvas
+  - Aspect ratio selector: 16:9, 2.39:1, 4:3, 1:1
+  - Larger canvas with draggable frame overlay — draw past the frame, reframe anytime
+  - Rule-of-thirds grid on the frame
+- **Drag-and-drop**: reorder scenes, reorder/move shots between scenes
+- **Runtime calculator**: per-shot duration, per-scene subtotal, total runtime
 - **Share via URL**: encode the entire project in a shareable link
 - **Export**: CSV and print-friendly view
 - Auto-saves to browser localStorage
