@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shot List / Storyboard Creator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Shot List / Storyboard Creator</h1>
+    <div class="header-actions">
+      <button id="btn-add-scene" class="btn btn-primary">+ Add Scene</button>
+      <button id="btn-export-csv" class="btn">Export CSV</button>
+      <button id="btn-print" class="btn">Print</button>
+      <button id="btn-clear" class="btn btn-danger">Clear All</button>
+    </div>
+  </header>
+
+  <main id="scene-list" class="scene-list">
+    <!-- Scenes rendered here -->
+  </main>
+
+  <div id="empty-state" class="empty-state">
+    <p>No scenes yet. Click <strong>+ Add Scene</strong> to start your shot list.</p>
+  </div>
+
+  <template id="scene-template">
+    <section class="scene-card">
+      <div class="scene-header">
+        <div class="scene-fields">
+          <input class="scene-number" placeholder="Scene #" aria-label="Scene number">
+          <input class="scene-description" placeholder="Scene description" aria-label="Scene description">
+          <input class="scene-location" placeholder="INT/EXT – Location" aria-label="Location">
+          <input class="scene-time" placeholder="Day / Night" aria-label="Time of day">
+        </div>
+        <button class="btn btn-small btn-danger scene-delete" title="Delete scene">✕</button>
+      </div>
+      <div class="shots-list"></div>
+      <button class="btn btn-small btn-add-shot">+ Add Shot</button>
+    </section>
+  </template>
+
+  <template id="shot-template">
+    <div class="shot-row">
+      <input class="shot-number" placeholder="#" aria-label="Shot number">
+      <select class="shot-size" aria-label="Shot size">
+        <option value="">Size…</option>
+        <option>EWS</option>
+        <option>WS</option>
+        <option>MWS</option>
+        <option>MS</option>
+        <option>MCU</option>
+        <option>CU</option>
+        <option>ECU</option>
+      </select>
+      <input class="shot-description" placeholder="Action / description" aria-label="Shot description">
+      <input class="shot-movement" placeholder="Camera movement" aria-label="Camera movement">
+      <input class="shot-lens" placeholder="Lens" aria-label="Lens">
+      <button class="btn btn-small btn-danger shot-delete" title="Delete shot">✕</button>
+    </div>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
