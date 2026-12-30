@@ -17,6 +17,10 @@
         <input type="checkbox" id="production-numbering">
         <span>1A numbering</span>
       </label>
+      <div class="view-toggle">
+        <button id="btn-view-list" class="btn btn-small active">List</button>
+        <button id="btn-view-pages" class="btn btn-small">Pages</button>
+      </div>
       <button id="btn-add-scene" class="btn btn-primary">+ Add Scene</button>
       <button id="btn-share" class="btn">Share Link</button>
       <button id="btn-export-csv" class="btn">Export CSV</button>
@@ -26,6 +30,28 @@
   </header>
 
   <main id="scene-list" class="scene-list"></main>
+
+  <div id="pages-view" class="pages-view" style="display:none">
+    <div class="pages-toolbar">
+      <label>Grid:
+        <select id="page-grid">
+          <option value="2x2">2 × 2</option>
+          <option value="2x3" selected>2 × 3</option>
+          <option value="3x4">3 × 4</option>
+        </select>
+      </label>
+      <label>Frame:
+        <select id="page-aspect">
+          <option value="16:9" selected>16:9</option>
+          <option value="2.39:1">2.39:1</option>
+          <option value="4:3">4:3</option>
+          <option value="1:1">1:1</option>
+        </select>
+      </label>
+      <span id="page-count" class="page-count"></span>
+    </div>
+    <div id="pages-container" class="pages-container"></div>
+  </div>
 
   <div id="empty-state" class="empty-state">
     <p>No scenes yet. Click <strong>+ Add Scene</strong> to start your shot list.</p>
